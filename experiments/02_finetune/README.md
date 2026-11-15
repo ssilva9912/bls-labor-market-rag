@@ -53,7 +53,8 @@ fine-tuning, but it's a candidate fix for a later retrieval experiment.
 # 1. Dataset (any OS; no GPU, no model calls). Writes data/train.jsonl
 uv run python -m bls_rag.finetune_data
 
-# 2. Train and export: see ../../finetune/README.md (WSL2 + GPU)
+# 2. Train and export: see ../../finetune/README.md (WSL2 + GPU).
+#    Or skip training: download the trained adapter from the finetune-v1 release (link below).
 
 # 3. Register the fine-tuned model with Ollama (Windows)
 ollama create llama3.1-bls-ft -f finetune\outputs\bls-ft\Modelfile
@@ -90,6 +91,11 @@ each answer as a suggestion (`S` accepts it; the header counts agreement), so
 the manual grading was done with those suggestions visible. Start the page with
 `--no-suggestions` to grade without them. This is the one place a hosted model
 is used in the project, and it never generates or changes an answer.
+
+The trained adapter weights are published as the [finetune-v1 release](https://github.com/ssilva9912/bls-labor-market-rag/releases/tag/finetune-v1):
+`llama3.1-bls-ft-adapter.zip` holds the LoRA weights, their configuration, a
+Modelfile and the training summary. Recreating the model from that zip gives
+the same Ollama model ID as the one this experiment ran.
 
 `summary` also reports automatic format compliance per arm (has `[S#]`,
 citations in range, `Sources:` line, exact abstention sentence), plus mean

@@ -102,6 +102,10 @@ uv run bls-rag experiment run    experiments/02_finetune
   code was later refactored into `src/bls_rag/`; the original frozen code is
   verified at the `submission-v1` tag with `uv run python -m scripts.verify_frozen_tag`.
   The graded submission is the [release ZIP](https://github.com/ssilva9912/bls-labor-market-rag/releases/tag/submission-v1).
+- The fine-tuned adapter from experiment 02 is published as the
+  [finetune-v1 release](https://github.com/ssilva9912/bls-labor-market-rag/releases/tag/finetune-v1) (`llama3.1-bls-ft-adapter.zip`, 65 MB, with its
+  Modelfile and SHA-256). Unzip it and run `ollama create llama3.1-bls-ft -f Modelfile`
+  to get the exact model the experiment used, without retraining.
 - Retrieval logic is unchanged from experiment 01.
 - `.gitattributes` disables line-ending conversion so hashed files keep their bytes on Windows.
 
