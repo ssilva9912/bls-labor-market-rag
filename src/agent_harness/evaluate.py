@@ -59,16 +59,32 @@ def turns_of(case: dict) -> list[dict]:
     return case['turns'] if 'turns' in case else [case]
 
 
+def load_rows(out: Path) -> list[dict]:
+    """Saved rows; when an interrupted conversation was rerun, the later copy of a turn wins."""
+    if not out.exists():
+        return []
+    rows = {}
+    for line in out.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            r = json.loads(line)
+            rows[(r['arm'], r.get('repeat', 0), r['id'], r.get('turn', 0))] = r
+    return list(rows.values())
+
+
 def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeats: int = 1,
         extra_tools=None, log=print) -> None:
     """Run every arm on every case, repeats times, appending one row per turn to out (JSON lines).
-    An arm name already in out is refused, so results are never overwritten."""
+
+    Resumable: a (arm, repeat, case) whose turns are all saved is skipped, so an interrupted run
+    continues where it stopped. Saved rows are never changed; an arm name already saved with a
+    different configuration is refused."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = {json.loads(line)['arm'] for line in out.read_text(encoding='utf-8').splitlines() if line.strip()} \
-        if out.exists() else set()
-    clash = [a['name'] for a in arms if a['name'] in done]
+    saved = load_rows(out)
+    configs = {r['arm']: r.get('config') for r in saved}
+    clash = [a['name'] for a in arms if a['name'] in configs and configs[a['name']] not in (None, a)]
     if clash:
-        raise SystemExit(f'{", ".join(clash)} already in {out}; choose new arm names rather than overwrite.')
+        raise SystemExit(f'{", ".join(clash)} already in {out} with a different configuration; choose a new name.')
+    finished = {(r['arm'], r.get('repeat', 0), r['id'], r.get('turn', 0)) for r in saved}
     meta = {'run_utc': datetime.now(timezone.utc).isoformat(), 'python': platform.python_version(),
             'profile': profile.name, 'repeats': repeats}
     for arm in arms:
@@ -77,6 +93,8 @@ def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeat
         agent = Agent(profile, extra_tools=tools, **options)
         for repeat in range(repeats):
             for case in cases:
+                if all((arm['name'], repeat, case['id'], i) in finished for i in range(len(turns_of(case)))):
+                    continue  # already saved by an earlier, interrupted run
                 history = []
                 for index, turn in enumerate(turns_of(case)):
                     result = agent.run(turn['question'], history, case.get('memories', []))
@@ -93,7 +111,7 @@ def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeat
 
 def summarize(cases: list[dict], out: Path, abstention: str) -> dict:
     """Per arm: correct turns per repeat (mean, min, max), per-question consistency and checker reliability."""
-    rows = [json.loads(line) for line in out.read_text(encoding='utf-8').splitlines() if line.strip()]
+    rows = load_rows(out)
     by_id = {c['id']: c for c in cases}
     for r in rows:  # rescore from saved answers, so every arm is judged by the current rule
         case = by_id.get(r['id'])

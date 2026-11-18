@@ -162,6 +162,39 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call('POST', '/api/memories', {'text': ''})[0], 400)
 
 
+class BenchTests(unittest.TestCase):
+    def test_an_interrupted_bench_resumes_without_redoing_saved_turns(self):
+        from unittest.mock import patch
+
+        from agent_harness import evaluate
+        cases = [{'id': 'A', 'question': 'q1', 'required': [[1]]},
+                 {'id': 'F', 'turns': [{'question': 'q2', 'required': [[2]]}, {'question': 'q3', 'required': [[3]]}]}]
+        asked = []
+
+        class Agent:
+            def __init__(self, profile, **options):
+                pass
+
+            def run(self, question, history, memories):
+                asked.append(question)
+                return Result(question, f'It is {question[1]} [Q1].', 'verified', [], [], [], 'm', 0.1, 1, 1, 1)
+        profile = Profile('t', 't', 't', 't', tools=list)
+        arm = {'name': 'a', 'model': 'm'}
+        with tempfile.TemporaryDirectory() as d, patch.object(evaluate, 'Agent', Agent):
+            out = Path(d) / 'runs.jsonl'
+            evaluate.run(profile, cases, [arm], out, repeats=1, log=lambda *a: None)
+            lines = out.read_text(encoding='utf-8').splitlines()
+            out.write_text(''.join(line + chr(10) for line in lines[:2]), encoding='utf-8')  # stop halfway through F
+            asked.clear()
+            evaluate.run(profile, cases, [arm], out, repeats=2, log=lambda *a: None)
+            self.assertEqual(asked, ['q2', 'q3', 'q1', 'q2', 'q3'])  # F redone, then the second repeat
+            self.assertEqual(len(evaluate.load_rows(out)), 6)
+            summary = evaluate.summarize(cases, out, 'n/a')['a']
+            self.assertEqual((summary['correct_per_repeat'], summary['followup_correct']), ([3, 3], '2/2'))
+            with self.assertRaises(SystemExit):
+                evaluate.run(profile, cases, [{'name': 'a', 'model': 'other'}], out, log=lambda *a: None)
+
+
 @unittest.skipUnless(importlib.util.find_spec('mcp'), 'the mcp package is not installed')
 class MCPTests(unittest.TestCase):
     def test_the_demo_server_connects_and_its_tools_become_evidence(self):
