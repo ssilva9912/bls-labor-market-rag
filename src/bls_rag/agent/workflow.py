@@ -60,6 +60,7 @@ not a converted number. Use a calculator result [C#] for any difference, ratio o
 - State a difference as a positive amount and say which is higher or lower.
 - If a figure is preliminary, say so.
 - If the evidence does not answer the question, reply exactly: "{ABSTENTION}"
+- Cite only ids that appear in the evidence. Never invent an id such as [C1] for arithmetic you did yourself.
 - Do not add a sources list; it is added for you."""
 
 
@@ -155,6 +156,14 @@ def review(answer: str, evidence: list[Evidence], question: str) -> list[str]:
             if ids and not supported(value, decimals, written, pool):
                 issues.append(f'"{written}" is not in the evidence this sentence cites ({", ".join(sorted(ids))}); '
                               'if it is a difference or ratio, it needs a calculator result.')
+    sourced = asked + [value for e in evidence if e.tool != 'calculate' for _, value, _ in figures(e.text)]
+    sourced += [value for e in evidence if e.tool == 'calculate'  # a result may feed the next calculation
+                for _, value, _ in figures(e.text.rsplit('=', 1)[-1])]
+    for e in evidence:
+        if e.tool == 'calculate' and e.id in cited:
+            for written, value, decimals in figures(e.request):
+                if (value >= 10 or decimals) and value != 100 and not supported(value, decimals, written, sourced):
+                    issues.append(f'[{e.id}] uses {written}, which is not a figure from the tables or reports.')
     cited_items = [known[i] for i in cited if i in known] or evidence
     if any('preliminary' in e.caveats for e in cited_items) and 'preliminar' not in answer.lower():
         issues.append('The answer uses December 2024 monthly figures but does not say they are preliminary.')

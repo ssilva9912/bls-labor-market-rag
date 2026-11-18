@@ -57,8 +57,15 @@ def run_sql(query: str, path: Path | None = None) -> tuple[str, list[str], list[
         cursor = db.execute(statement)
         columns = [c[0] for c in cursor.description]
         rows = cursor.fetchmany(MAX_ROWS + 1)
+        sources = _sources(db, statement, columns, rows[:MAX_ROWS])
     except sqlite3.Error as exc:
-        raise ToolError(f'SQL error: {exc}') from None
+        hint = ''
+        if 'no such column' in str(exc):
+            tables = [t for t in ('state_unemployment_annual', 'state_unemployment_monthly', 'occupation_wages')
+                      if re.search(rf'\b{t}\b', statement)]
+            hint = ''.join(f' Columns of {t}: {", ".join(c[1] for c in db.execute(f"PRAGMA table_info({t})"))}.'
+                           for t in tables)
+        raise ToolError(f'SQL error: {exc}.{hint}') from None
     finally:
         db.close()
     if not rows:
@@ -69,16 +76,33 @@ def run_sql(query: str, path: Path | None = None) -> tuple[str, list[str], list[
     def cell(value):
         if value is None:
             return 'NULL'
-        if isinstance(value, float):  # hide float noise such as 0.30000000000000004
-            return format_number(round(value, 6))
+        if isinstance(value, float):  # hide float noise such as 0.30000000000000004, but keep 4.0 as 4.0
+            value = round(value, 6)
+            return f'{value:.1f}' if value.is_integer() else format_number(value)
         return str(value)[:MAX_CELL_CHARS]
     lines = [' | '.join(columns)] + [' | '.join(cell(v) for v in row) for row in rows]
     if more:
         lines.append(f'(only the first {MAX_ROWS} rows are shown; add a WHERE clause or LIMIT)')
-    sources = sorted({f'{row[columns.index("source_file")]} p. {row[columns.index("source_page")]}' for row in rows}
-                     ) if {'source_file', 'source_page'} <= set(columns) else []
     caveats = ['preliminary'] if any(PRELIMINARY.search(c) for c in columns) or PRELIMINARY.search(statement) else []
     return '\n'.join(lines), sources, caveats
+
+
+def _sources(db: sqlite3.Connection, statement: str, columns: list[str], rows: list) -> list[str]:
+    """The PDF pages behind a result, even when the query did not select source columns."""
+    if {'source_file', 'source_page'} <= set(columns):
+        return sorted({f'{r[columns.index("source_file")]} p. {r[columns.index("source_page")]}' for r in rows})
+    found = set()
+    if re.search(r'\bstate_unemployment_annual\b', statement, re.I):
+        found.add(f'{database.ANNUAL_FILE} p. 9')
+    if re.search(r'\bstate_unemployment_monthly\b', statement, re.I):
+        found.add(f'{database.MONTHLY_FILE} p. 11')
+    if re.search(r'\boccupation_wages\b', statement, re.I):
+        names = [r[columns.index('occupation')] for r in rows] if 'occupation' in columns else []
+        pages = {p for (p,) in db.execute(
+            f'SELECT DISTINCT source_page FROM occupation_wages WHERE occupation IN ({",".join("?" * len(names))})',
+            names)} if names else set()
+        found |= {f'{database.WAGES_FILE} p. {p}' for p in pages} or {f'{database.WAGES_FILE} pp. 8-23'}
+    return sorted(found)
 
 
 # ---- report search ------------------------------------------------------------
@@ -173,6 +197,7 @@ class Toolbox:
         self.db_path, self.search = db_path, search
         self.evidence: list[Evidence] = []
         self.counts = {'Q': 0, 'D': 0, 'C': 0}
+        self.seen: dict[str, str] = {}
 
     def _next(self, prefix: str) -> str:
         self.counts[prefix] += 1
@@ -180,6 +205,16 @@ class Toolbox:
 
     def call(self, name: str, arguments: dict) -> str:
         """Run a tool; return the text the model sees (evidence ids included, or an error to fix)."""
+        key = f'{name} {sorted(arguments.items())}'
+        if key in self.seen:
+            return (f'You already made this exact call; its result is above ({self.seen[key]}). Change the request '
+                    'or reply DONE.')
+        output = self._call(name, arguments)
+        if not output.startswith('Error'):
+            self.seen[key] = output.split(']', 1)[0].lstrip('[') if output.startswith('[') else 'no rows'
+        return output
+
+    def _call(self, name: str, arguments: dict) -> str:
         try:
             if name == 'run_sql':
                 query = str(arguments.get('query', ''))

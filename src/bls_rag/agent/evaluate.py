@@ -98,7 +98,7 @@ def run(arms: list[str]) -> None:
     for arm in arms:
         kind, model = arm.split(':', 1)
         for case in cases:
-            if kind == 'agent':
+            if kind.startswith('agent'):  # agent, or a labelled version such as agent-v2
                 result = asdict(workflow.run(case['question'], model))
             else:
                 result = rag_answer(case['question'], model)
@@ -163,7 +163,7 @@ def main(argv=None) -> None:
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('run')
     p.add_argument('--arms', nargs='+', default=['agent:llama3.1:8b', 'rag:llama3.1:8b'],
-                   help='kind:model pairs; kind is agent or rag')
+                   help='kind:model pairs; kind is agent (or a label such as agent-v2) or rag')
     sub.add_parser('summary')
     args = parser.parse_args(argv)
     run(args.arms) if args.command == 'run' else summary()

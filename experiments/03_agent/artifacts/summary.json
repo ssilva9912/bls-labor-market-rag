@@ -1,0 +1,114 @@
+{
+  "questions": 14,
+  "arms": {
+    "agent:llama3.1:8b": {
+      "correct": 9,
+      "partial": 3,
+      "wrong": 2,
+      "total": 14,
+      "by_category": {
+        "lookup": "1/2",
+        "ranking": "2/2",
+        "aggregate": "1/1",
+        "calculation": "1/4",
+        "document": "2/2",
+        "mixed": "0/1",
+        "unanswerable": "2/2"
+      },
+      "status": {
+        "unverified": 7,
+        "verified": 4,
+        "abstained": 3
+      },
+      "verified_and_correct": 3,
+      "verified_but_not_correct": [
+        "A08"
+      ],
+      "unverified_but_correct": [
+        "A01",
+        "A02",
+        "A03",
+        "A09"
+      ],
+      "revised": 7,
+      "checked": 11,
+      "mean_seconds": 11.8,
+      "mean_model_calls": 6.1,
+      "mean_tool_calls": 4.1,
+      "tool_use": {
+        "run_sql": 45,
+        "search_reports": 5,
+        "calculate": 8
+      },
+      "tool_errors": 15
+    },
+    "rag:llama3.1:8b": {
+      "correct": 5,
+      "partial": 0,
+      "wrong": 9,
+      "total": 14,
+      "by_category": {
+        "lookup": "0/2",
+        "ranking": "1/2",
+        "aggregate": "0/1",
+        "calculation": "1/4",
+        "document": "1/2",
+        "mixed": "0/1",
+        "unanswerable": "2/2"
+      },
+      "status": {
+        "unchecked": 14
+      },
+      "verified_and_correct": 0,
+      "verified_but_not_correct": [],
+      "unverified_but_correct": [],
+      "revised": 0,
+      "checked": 0,
+      "mean_seconds": 4.8,
+      "mean_model_calls": 1.0,
+      "mean_tool_calls": 0.0,
+      "tool_use": {
+        "run_sql": 0,
+        "search_reports": 0,
+        "calculate": 0
+      },
+      "tool_errors": 0
+    },
+    "agent:qwen2.5:3b": {
+      "correct": 4,
+      "partial": 0,
+      "wrong": 10,
+      "total": 14,
+      "by_category": {
+        "lookup": "0/2",
+        "ranking": "1/2",
+        "aggregate": "0/1",
+        "calculation": "1/4",
+        "document": "0/2",
+        "mixed": "0/1",
+        "unanswerable": "2/2"
+      },
+      "status": {
+        "abstained": 11,
+        "verified": 1,
+        "unverified": 2
+      },
+      "verified_and_correct": 1,
+      "verified_but_not_correct": [],
+      "unverified_but_correct": [
+        "A05"
+      ],
+      "revised": 2,
+      "checked": 3,
+      "mean_seconds": 3.6,
+      "mean_model_calls": 3.9,
+      "mean_tool_calls": 1.7,
+      "tool_use": {
+        "run_sql": 11,
+        "search_reports": 2,
+        "calculate": 11
+      },
+      "tool_errors": 7
+    }
+  }
+}
