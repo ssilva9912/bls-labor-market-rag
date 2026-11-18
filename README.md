@@ -24,7 +24,8 @@ src/bls_rag/            The package: config, index, retrieval, generation, exper
   evaluation/           Scoring, reports, offline verification and the experiment-02 grading page
   finetune_data.py      Builds the fine-tuning set from curated, PDF-checked examples
   webui.py, webui.html  Local browser UI (`bls-rag ui`)
-  agent/                Experiment 03: labor-table database, tools, research/write/review workflow, evaluation
+  agent/                Experiment 03: labor-table database and the BLS profile for the agent harness
+src/agent_harness/      Reusable agent harness: engine, tools, checker, memory, MCP client, interface, bench
 corpus/                 The 8 BLS PDFs, source inventory and provenance (HTML cross-checks, reuse terms)
 experiments/
   01_rag_eval/          Frozen questions, references, rubric, manifest and results of experiment 01

@@ -207,7 +207,8 @@ class AgentTests(Built, unittest.TestCase):
         self.assertEqual(result.standalone_question, "What was Oregon's 2024 unemployment rate?")
         self.assertEqual(FakeOllama.created[-2:], [('main', None), ('small', 0)])  # the helper runs on the CPU
         self.assertEqual((result.helper_model, result.helper_calls, result.status), ('small', 1, 'abstained'))
-        self.assertIn('My state is WA.', seen[1][0]['content'])
+        self.assertIn('My state is WA.', seen[1][0]['content'])   # research prompt
+        self.assertIn('My state is WA.', seen[2][1]['content'])   # writer prompt
         self.assertEqual(seen[1][1]['content'], "What was Oregon's 2024 unemployment rate?")
 
     @patch('agent_harness.engine.Ollama', FakeOllama)

@@ -174,6 +174,9 @@ class Agent:
                 prompt = f'Evidence:\n{evidence_block(toolbox.evidence, profile)}'
                 if feedback:
                     prompt += f'\n\nA checker rejected the previous answer:\n{feedback}'
+                if memories:  # the writer also needs them, to read "my state" or "the occupation I benchmark"
+                    prompt += ('\n\nThe user asked you to remember these facts; use them to interpret the question:\n'
+                               + '\n'.join(f'- {m}' for m in memories))
                 prompt += f'\n\nQuestion: {standalone}\nAnswer the question from the evidence above.'
                 emit({'kind': 'phase', 'phase': 'revise' if feedback else 'write'})
                 return (client.chat([{'role': 'system', 'content': write_prompt(profile)},

@@ -240,6 +240,75 @@ takes seconds and needs no network.
 - The database covers three tables. Questions about other tables fall back to
   report search, which shares RAG's excerpt limits.
 
+## The harness: memory, small models, MCP and a new interface
+
+After the evaluation above, the agent was rebuilt as a reusable harness
+(`src/agent_harness`, documented in its own README). The engine, tools, checker,
+memory, interface and bench are generic; this experiment's data, prompt lines,
+caveats and examples are one profile (`bls_rag/agent/profile.py`).
+
+| Added | What it does |
+|---|---|
+| Conversations | Saved in `index/agent_memory.db`. A follow-up ("And Oregon's?") is rewritten into a standalone question using the last three turns, and the interface shows it as "Interpreted as". |
+| Long-term memory | "Remember that ...", "forget ..." and "what do you remember about me?". Facts apply to every conversation, are shown in a Memory panel and can be deleted. Nothing is remembered unless the user asks. |
+| Small-model helper | Qwen 2.5 3B can rewrite follow-ups and, optionally, document-search queries. It runs on the CPU (see below), so only the main model uses the GPU. |
+| MCP servers | Servers listed in `mcp_servers.json` are connected at start; their tools appear as `server__tool` and their results are `M` evidence for the checker. `examples/mcp/pay_bands_server.py` serves **sample** pay bands for a fictional company, so the agent can compare "our" pay with BLS wages. |
+| Interface | `uv run python -m bls_rag.agent.ui`, styled after the Chatbot-P3 playground: conversations, memory, models, tools and MCP servers on the left; answers with status badges, citation chips, steps and evidence on the right. |
+| Evaluation bench | `uv run python -m bls_rag.agent.evaluate questions|conversations|summary`: repeated runs, multi-turn cases with memories, resumable after an interruption. |
+
+### Bench results
+
+Single questions (the same 14), three runs per configuration:
+
+| Configuration | Correct in each run | Verified answers that were correct | Mean seconds |
+|---|---|---|---|
+| Harness, Llama 3.1 8B | 11, 11, 11 | 24 of 30 | 9.6 |
+| Plus small-model search-query rewriting (helper on the GPU) | 9, 10, 10 | 20 of 27 | 15.1 |
+
+Conversations (`conversations.json`: four follow-up conversations and two that
+depend on a remembered fact; 13 turns, 7 of them follow-ups):
+
+| Configuration | Correct turns per run | Follow-ups correct | Verified answers that were correct |
+|---|---|---|---|
+| No rewriting | 5, 4 of 13 | 1 of 14 | 9 of 14 |
+| Llama rewrites its own follow-ups | 10, 10 of 13 | 12 of 14 | 18 of 18 |
+| Qwen 2.5 3B rewrites, on the CPU (one incomplete run) | 10 of 11 | 6 of 6 | 9 of 9 |
+
+What the bench shows:
+
+- **Run-to-run variation is low for the main path.** The harness gave 11 of 14
+  in all three runs; earlier one-off runs of the agent moved by two or three
+  questions, partly because the code changed between them.
+- **Follow-up rewriting is essential.** Without it, almost every follow-up
+  failed; with it, 12 of 14 were right and every verified answer was correct.
+- **Small models help with narrow jobs, not open ones.** Qwen 2.5 3B rewrote
+  follow-ups as well as Llama did in the run that finished, with fewer main-model
+  calls. Shortening search queries made results worse: the shorter queries lost
+  the pages that answered A10 and A12. As a full agent, the same model declined
+  most questions.
+- **The checker's limits remain.** Verified answers that were not correct
+  were incomplete (A08: half the question unanswered) or missed a caveat that
+  reached the answer through a calculation (A05: the right 3,247, but not called
+  preliminary, because a calculator result does not carry the caveat of its inputs).
+- **Memory was half-wired.** In both memory conversations the research step used
+  the remembered fact (it looked up database administrators for "the occupation I
+  benchmark"), but the writer was not shown the memories and declined. The writer
+  now receives them too; this fix is tested but **not re-measured**, because the
+  bench could not be finished (below).
+
+### Hardware note
+
+The development laptop (RTX 4070 Laptop GPU, NVIDIA driver 617.42) crashed with a
+blue screen (bug check 0x116, VIDEO_TDR_FAILURE) three times during these runs,
+and Windows logged seven unexpected reboots in four days. The first two crashes
+happened while the main and helper models alternated on the GPU, so the helper
+was moved to the CPU (`helper_num_gpu=0`); the third happened with only Llama on
+the GPU, five minutes into a run. The cause is the GPU driver or hardware under
+sustained load, not the agent, but it means the helper-rewrite configuration has
+one incomplete run and the memory fix has not been measured. The bench resumes
+where it stopped (`uv run python -m bls_rag.agent.evaluate conversations --arms
+helper-rewrite --repeats 2`) once the machine is stable.
+
 ## Reflection
 
 A one-page reflection is in [artifacts/reflection.md](artifacts/reflection.md).

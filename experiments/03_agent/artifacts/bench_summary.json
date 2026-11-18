@@ -1,0 +1,207 @@
+{
+  "questions": {
+    "questions:harness": {
+      "config": {
+        "name": "questions:harness",
+        "model": "llama3.1:8b"
+      },
+      "turns": 14,
+      "repeats": 3,
+      "correct_per_repeat": [
+        11,
+        11,
+        11
+      ],
+      "correct_mean": 11,
+      "followup_correct": null,
+      "verified": 30,
+      "verified_correct": 24,
+      "verified_wrong": [
+        "A05.0",
+        "A08.0"
+      ],
+      "unstable": [],
+      "consistency": {
+        "A01.0": "3/3",
+        "A02.0": "3/3",
+        "A03.0": "3/3",
+        "A04.0": "3/3",
+        "A05.0": "0/3",
+        "A06.0": "3/3",
+        "A07.0": "3/3",
+        "A08.0": "0/3",
+        "A09.0": "3/3",
+        "A10.0": "3/3",
+        "A11.0": "0/3",
+        "A12.0": "3/3",
+        "A13.0": "3/3",
+        "A14.0": "3/3"
+      },
+      "mean_seconds": 9.6,
+      "mean_model_calls": 5.4,
+      "mean_helper_calls": 0
+    },
+    "questions:search-helper": {
+      "config": {
+        "name": "questions:search-helper",
+        "model": "llama3.1:8b",
+        "helper_model": "qwen2.5:3b",
+        "search_helper": true
+      },
+      "turns": 14,
+      "repeats": 3,
+      "correct_per_repeat": [
+        9,
+        10,
+        10
+      ],
+      "correct_mean": 9.67,
+      "followup_correct": null,
+      "verified": 27,
+      "verified_correct": 20,
+      "verified_wrong": [
+        "A05.0",
+        "A08.0",
+        "A12.0"
+      ],
+      "unstable": [
+        "A05.0"
+      ],
+      "consistency": {
+        "A01.0": "3/3",
+        "A02.0": "3/3",
+        "A03.0": "3/3",
+        "A04.0": "3/3",
+        "A05.0": "2/3",
+        "A06.0": "3/3",
+        "A07.0": "3/3",
+        "A08.0": "0/3",
+        "A09.0": "3/3",
+        "A10.0": "0/3",
+        "A11.0": "0/3",
+        "A12.0": "0/3",
+        "A13.0": "3/3",
+        "A14.0": "3/3"
+      },
+      "mean_seconds": 15.1,
+      "mean_model_calls": 5.5,
+      "mean_helper_calls": 0.3
+    }
+  },
+  "conversations": {
+    "conversations:no-rewrite": {
+      "config": {
+        "name": "conversations:no-rewrite",
+        "model": "llama3.1:8b",
+        "rewrite_followups": false
+      },
+      "turns": 13,
+      "repeats": 2,
+      "correct_per_repeat": [
+        5,
+        4
+      ],
+      "correct_mean": 4.5,
+      "followup_correct": "1/14",
+      "verified": 14,
+      "verified_correct": 9,
+      "verified_wrong": [
+        "F01.2",
+        "F02.2",
+        "F04.1"
+      ],
+      "unstable": [
+        "F01.1"
+      ],
+      "consistency": {
+        "F01.0": "2/2",
+        "F01.1": "1/2",
+        "F01.2": "0/2",
+        "F02.0": "2/2",
+        "F02.1": "0/2",
+        "F02.2": "0/2",
+        "F03.0": "2/2",
+        "F03.1": "0/2",
+        "F04.0": "2/2",
+        "F04.1": "0/2",
+        "F05.0": "0/2",
+        "F05.1": "0/2",
+        "F06.0": "0/2"
+      },
+      "mean_seconds": 7.5,
+      "mean_model_calls": 5.3,
+      "mean_helper_calls": 0
+    },
+    "conversations:self-rewrite": {
+      "config": {
+        "name": "conversations:self-rewrite",
+        "model": "llama3.1:8b"
+      },
+      "turns": 13,
+      "repeats": 2,
+      "correct_per_repeat": [
+        10,
+        10
+      ],
+      "correct_mean": 10,
+      "followup_correct": "12/14",
+      "verified": 18,
+      "verified_correct": 18,
+      "verified_wrong": [],
+      "unstable": [],
+      "consistency": {
+        "F01.0": "2/2",
+        "F01.1": "2/2",
+        "F01.2": "2/2",
+        "F02.0": "2/2",
+        "F02.1": "2/2",
+        "F02.2": "2/2",
+        "F03.0": "2/2",
+        "F03.1": "2/2",
+        "F04.0": "2/2",
+        "F04.1": "2/2",
+        "F05.0": "0/2",
+        "F05.1": "0/2",
+        "F06.0": "0/2"
+      },
+      "mean_seconds": 6.9,
+      "mean_model_calls": 4.8,
+      "mean_helper_calls": 0
+    },
+    "conversations:helper-rewrite": {
+      "config": {
+        "name": "conversations:helper-rewrite",
+        "model": "llama3.1:8b",
+        "helper_model": "qwen2.5:3b",
+        "helper_num_gpu": 0
+      },
+      "turns": 11,
+      "repeats": 1,
+      "correct_per_repeat": [
+        10
+      ],
+      "correct_mean": 10,
+      "followup_correct": "6/6",
+      "verified": 9,
+      "verified_correct": 9,
+      "verified_wrong": [],
+      "unstable": [],
+      "consistency": {
+        "F01.0": "1/1",
+        "F01.1": "1/1",
+        "F01.2": "1/1",
+        "F02.0": "1/1",
+        "F02.1": "1/1",
+        "F02.2": "1/1",
+        "F03.0": "1/1",
+        "F03.1": "1/1",
+        "F04.0": "1/1",
+        "F04.1": "1/1",
+        "F05.0": "0/1"
+      },
+      "mean_seconds": 8.4,
+      "mean_model_calls": 3.8,
+      "mean_helper_calls": 0.5
+    }
+  }
+}
