@@ -98,6 +98,10 @@ def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeat
                 history = []
                 for index, turn in enumerate(turns_of(case)):
                     result = agent.run(turn['question'], history, case.get('memories', []))
+                    if result.status == 'failed' and re.search(r'URLError|Connection|refused|timed out',
+                                                               result.error or '', re.I):
+                        raise SystemExit(f'Stopped: the model server is not reachable ({result.error[:120]}). '
+                                         'Saved results are kept; run the same command again to resume.')
                     history.append({'question': result.standalone_question or turn['question'],
                                     'answer': result.answer[:500]})
                     row = {'arm': arm['name'], 'config': arm, 'repeat': repeat, 'id': case['id'], 'turn': index,
