@@ -160,6 +160,26 @@ def calculate(expression: str) -> float:
         raise ToolError('Division by zero.') from None
 
 
+_OPERATIONS = {'subtract': '-', 'minus': '-', 'difference': '-', 'sub': '-', '-': '-', 'add': '+', 'plus': '+',
+               'sum': '+', '+': '+', 'multiply': '*', 'times': '*', 'mul': '*', '*': '*', 'divide': '/', 'div': '/',
+               'ratio': '/', '/': '/'}
+
+
+def structured_expression(arguments: dict) -> str:
+    """Llama 3.1 8B often calls the calculator as {"op": "subtract", "a": 5.6, "b": 4.5} instead of an expression.
+
+    Accept that shape for the four basic operations, and only with plain numbers, so the habit costs nothing.
+    """
+    operation = str(arguments.get('op') or arguments.get('operation') or arguments.get('operator') or '').strip().lower()
+    a, b = arguments.get('a', arguments.get('num1')), arguments.get('b', arguments.get('num2'))
+    if operation not in _OPERATIONS or a is None or b is None:
+        return ''
+    numbers = [str(v).replace(',', '').replace('$', '').strip() for v in (a, b)]
+    if not all(re.fullmatch(r'-?\d+(?:\.\d+)?', n) for n in numbers):
+        raise ToolError('Use plain numbers copied from the results, e.g. {"expression": "124590 - 107440"}.')
+    return f'{numbers[0]} {_OPERATIONS[operation]} {numbers[1]}'
+
+
 def format_number(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else f'{value:.6g}' if abs(value) >= 1e-4 else f'{value:.6e}'
 
@@ -233,7 +253,7 @@ class Toolbox:
                     parts.append(f'[{item.id}] {page["source"]}, page {page["page"]}:\n{item.text}')
                 return '\n\n'.join(parts) or 'No pages found.'
             if name == 'calculate':
-                expression = str(arguments.get('expression', ''))
+                expression = str(arguments.get('expression', '')) or structured_expression(arguments)
                 if not expression:
                     raise ToolError('calculate takes one argument, "expression", as text, e.g. "142620 - 124590".')
                 result = format_number(calculate(expression))

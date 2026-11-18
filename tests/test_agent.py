@@ -130,8 +130,13 @@ class ToolTests(unittest.TestCase):
         self.assertIn('[D1] a.pdf, page 2', box.call('search_reports', {'query': 'p'}))
         self.assertEqual(box.call('calculate', {'expression': '5.6 - 4.5'}), '[C1] 5.6 - 4.5 = 1.1')
         self.assertTrue(box.call('calculate', {'num1': 1}).startswith('Error'))
+        # The shape Llama 3.1 8B tends to use is accepted for the four basic operations, with plain numbers only.
+        self.assertEqual(box.call('calculate', {'op': 'subtract', 'a': '124590', 'b': '107440'}),
+                         '[C2] 124590 - 107440 = 17150')
+        self.assertTrue(box.call('calculate', {'op': 'subtract', 'a': '[Q1] rate', 'b': 4}).startswith('Error'))
+        self.assertTrue(box.call('calculate', {'op': 'percentage change', 'a': 1, 'b': 2}).startswith('Error'))
         self.assertTrue(box.call('run_sql', {'query': 'DROP TABLE x'}).startswith('Error'))
-        self.assertEqual([e.id for e in box.evidence], ['Q1', 'D1', 'C1'])
+        self.assertEqual([e.id for e in box.evidence], ['Q1', 'D1', 'C1', 'C2'])
 
 
 def evidence(id, text, caveats=()):

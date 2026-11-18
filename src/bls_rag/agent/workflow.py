@@ -59,7 +59,9 @@ evidence provided. Rules:
 not a converted number. Use a calculator result [C#] for any difference, ratio or percentage.
 - State a difference as a positive amount and say which is higher or lower.
 - If a figure is preliminary, say so.
-- If the evidence does not answer the question, reply exactly: "{ABSTENTION}"
+- Each SQL result answers the query shown with it, and its note says how the rows were chosen: a query sorted \
+highest first with LIMIT 1 returns the single highest row. If any evidence item holds the figures asked for, answer.
+- Only if no evidence item answers the question, reply exactly: "{ABSTENTION}"
 - Cite only ids that appear in the evidence. Never invent an id such as [C1] for arithmetic you did yourself.
 - Do not add a sources list; it is added for you."""
 
@@ -191,19 +193,38 @@ class Result:
     sources: list[str] = field(default_factory=list)
 
 
+def describe_sql(statement: str) -> str:
+    """A plain-language note on how a query chose its rows, so the writer can read a one-row result."""
+    notes = []
+    order = re.search(r'(?is)\border\s+by\s+([\w.]+)(\s+desc|\s+asc)?', statement)
+    limit = re.search(r'(?is)\blimit\s+(\d+)', statement)
+    if order:
+        direction = 'highest' if (order.group(2) or '').strip().lower() == 'desc' else 'lowest'
+        notes.append(f'rows sorted by {order.group(1)}, {direction} first')
+    if limit:
+        n = int(limit.group(1))
+        notes.append('this is the single top row' if n == 1 and order else f'only the first {n} rows')
+    if re.search(r'(?is)^\s*select\s+count\s*\(', statement):
+        notes.append('this is a count of matching rows')
+    return f' ({"; ".join(notes)})' if notes else ''
+
+
 def evidence_block(evidence: list[Evidence]) -> str:
     parts = []
     for e in evidence:
-        label = {'run_sql': f'SQL: {e.request}', 'calculate': 'Calculator', 'search_reports': ', '.join(e.sources)}[e.tool]
+        label = {'run_sql': f'SQL: {e.request}{describe_sql(e.request)}', 'calculate': 'Calculator',
+                 'search_reports': ', '.join(e.sources)}[e.tool]
         parts.append(f'[{e.id}] {label}\n{e.text}' + ('\n(December 2024 values are preliminary.)' if e.caveats else ''))
     return '\n\n'.join(parts) or '(no evidence was found)'
 
 
 def run(question: str, model: str | None = None, client: Ollama | None = None, toolbox: Toolbox | None = None,
-        on_step=None) -> Result:
+        on_step=None, on_event=None) -> Result:
+    """Answer one question. on_step(kind, text) prints progress; on_event(dict) streams structured steps."""
     client = client or Ollama(model)
     toolbox = toolbox or Toolbox()
     note = on_step or (lambda kind, detail: None)
+    emit = on_event or (lambda event: None)
     started, trace, error = time.monotonic(), [], None
     tool_calls = 0
 
@@ -213,6 +234,7 @@ def run(question: str, model: str | None = None, client: Ollama | None = None, t
     def research(turns: int) -> None:
         """The model calls tools until it says DONE or runs out of turns."""
         nonlocal tool_calls
+        emit({'kind': 'phase', 'phase': 'research'})
         for _ in range(turns):
             reply = client.chat(messages, DEFINITIONS)
             calls = reply.get('tool_calls') or text_tool_calls(reply.get('content', ''))
@@ -229,14 +251,19 @@ def run(question: str, model: str | None = None, client: Ollama | None = None, t
                 output = (toolbox.call(name, arguments) if tool_calls <= MAX_TOOL_CALLS
                           else 'Tool budget used up. Reply DONE.')
                 trace.append({'step': 'tool', 'tool': name, 'arguments': arguments, 'output': output[:600]})
+                emit({'kind': 'tool', 'tool': name, 'arguments': arguments, 'output': output[:1500]})
                 note('tool', f'{name} {json.dumps(arguments)[:160]}\n    -> {output[:200].replace(chr(10), " / ")}')
                 messages.append({'role': 'tool', 'content': output, 'tool_name': name})
 
     def write(feedback: str = '') -> str:
         """A cited answer written from the evidence only."""
-        prompt = f'Question: {question}\n\nEvidence:\n{evidence_block(toolbox.evidence)}'
+        # Evidence first and the question last: with the question first, Llama 3.1 8B declined questions
+        # its evidence answered (a one-row "highest state" result).
+        prompt = f'Evidence:\n{evidence_block(toolbox.evidence)}'
         if feedback:
-            prompt += f'\n\nA checker rejected the previous answer:\n{feedback}\nWrite a corrected answer.'
+            prompt += f'\n\nA checker rejected the previous answer:\n{feedback}'
+        prompt += f'\n\nQuestion: {question}\nAnswer the question from the evidence above.'
+        emit({'kind': 'phase', 'phase': 'revise' if feedback else 'write'})
         return (client.chat([{'role': 'system', 'content': WRITE_PROMPT},
                              {'role': 'user', 'content': prompt}]).get('content') or '').strip()
 
@@ -244,7 +271,9 @@ def run(question: str, model: str | None = None, client: Ollama | None = None, t
         research(MAX_TURNS)                                   # 1. research
         draft = answer = write()                              # 2. write
         note('draft', draft)
+        emit({'kind': 'draft', 'text': draft})
         issues = review(answer, toolbox.evidence, question)   # 3. review
+        emit({'kind': 'review', 'issues': issues})
         revised = False
         if issues:  # back to research for anything missing (e.g. a calculation), then rewrite once
             note('review', '; '.join(issues))
@@ -253,7 +282,9 @@ def run(question: str, model: str | None = None, client: Ollama | None = None, t
                              'calculation, then reply DONE.'})
             research(2)
             answer, revised = write(feedback), True
+            emit({'kind': 'draft', 'text': answer, 'revision': True})
             issues = review(answer, toolbox.evidence, question)
+            emit({'kind': 'review', 'issues': issues, 'final': True})
             note('revision', answer)
         status = 'abstained' if ABSTENTION in answer else 'unverified' if issues else 'verified'
     except Exception as exc:  # report the failure as a result, never as a fabricated answer
