@@ -1,0 +1,100 @@
+"""The checker: deterministic code, not a model.
+
+Every figure in a sentence must match a figure in the evidence that sentence cites (at the
+precision it was written, allowing the profile's unit multipliers). Cited ids must exist.
+Calculator inputs must come from the evidence. Answers that use evidence carrying a caveat
+(e.g. preliminary data) must state it. The checker verifies figures, not meaning.
+"""
+from __future__ import annotations
+
+import re
+
+from agent_harness.profile import ReviewRules
+from agent_harness.tools import Evidence
+
+FIGURE = re.compile(r'(?<![\w.])\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s*(million|thousand|billion))?', re.I)
+SCALE = {'thousand': 1e3, 'million': 1e6, 'billion': 1e9}
+CITATION = re.compile(r'\[((?:[A-Z]\d+\s*,?\s*)+)\]')
+
+
+def cited_ids(text: str) -> set[str]:
+    return {i.strip() for group in CITATION.findall(text) for i in group.replace(',', ' ').split()}
+
+
+def figures(text: str, rules: ReviewRules | None = None) -> list[tuple[str, float, int]]:
+    """(as written, value, decimals) for each number in text, skipping citation ids and years."""
+    low, high = (rules or ReviewRules()).ignore_years
+    text = CITATION.sub(' ', text)
+    found = []
+    for match in FIGURE.finditer(text):
+        whole, decimals, unit = match.group(1).replace(',', ''), match.group(2) or '', (match.group(3) or '').lower()
+        value = float(f'{whole}.{decimals}' if decimals else whole) * SCALE.get(unit, 1)
+        if not decimals and not unit and low <= value <= high:
+            continue  # a year
+        found.append((match.group(0).strip(), value, len(decimals)))
+    return found
+
+
+def sentences(text: str) -> list[str]:
+    """Split into sentences; a fragment that is only citations ("[Q1][C1]" on its own line) joins the one before."""
+    parts = []
+    for part in re.split(r'(?<=[.!?])\s+', text.strip()):
+        if parts and not re.sub(r'[\s.,;]', '', CITATION.sub('', part)):
+            parts[-1] += ' ' + part
+        else:
+            parts.append(part)
+    return parts
+
+
+def supported(value: float, decimals: int, written: str, pool: list[float], multipliers=(1,)) -> bool:
+    """True if some evidence figure equals this one at the precision it was written."""
+    unit = next((u for u in SCALE if u in written.lower()), None)
+    for candidate in pool:
+        for scaled in (candidate * m for m in multipliers):
+            if unit:  # "7.6 million" or "182 thousand": compare at the written precision in that unit
+                if round(scaled / SCALE[unit], decimals) == round(value / SCALE[unit], decimals):
+                    return True
+            elif round(scaled, decimals) == round(value, decimals):
+                return True
+    return False
+
+
+def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRules | None = None,
+           context: str = '') -> list[str]:
+    """Problems with an answer; an empty list means it passed. context holds text the user supplied
+    (earlier turns, memories) whose figures may be repeated without citation."""
+    rules = rules or ReviewRules()
+    if rules.abstention in answer:
+        return []
+    if not evidence:
+        return ['No evidence was gathered, so no figure can be checked.']
+    known = {e.id: e for e in evidence}
+    issues = []
+    cited = cited_ids(answer)
+    for missing in sorted(cited - set(known)):
+        issues.append(f'Cites [{missing}], which is not in the evidence.')
+    asked = [value for _, value, _ in figures(question + '\n' + context, rules)]
+    for sentence in sentences(answer):
+        numbers = [f for f in figures(sentence, rules) if f[1] >= rules.small_numbers or f[2] > 0]
+        ids = cited_ids(sentence)
+        if numbers and not ids:
+            issues.append(f'This sentence states a figure without citing evidence: "{sentence.strip()[:120]}"')
+        pool = asked + [value for i in ids if i in known for _, value, _ in figures(known[i].text, rules)]
+        for written, value, decimals in numbers:
+            if ids and not supported(value, decimals, written, pool, rules.multipliers):
+                issues.append(f'"{written}" is not in the evidence this sentence cites ({", ".join(sorted(ids))}); '
+                              'if it is a difference or ratio, it needs a calculator result.')
+    calculations = [e for e in evidence if e.tool == 'calculate']
+    sourced = asked + [value for e in evidence if e.tool != 'calculate' for _, value, _ in figures(e.text, rules)]
+    sourced += [value for e in calculations for _, value, _ in figures(e.text.rsplit('=', 1)[-1], rules)]
+    for e in calculations:
+        if e.id in cited:
+            for written, value, decimals in figures(e.request, rules):
+                if (value >= rules.small_numbers or decimals) and value != 100 and not supported(
+                        value, decimals, written, sourced, rules.multipliers):
+                    issues.append(f'[{e.id}] uses {written}, which is not a figure from the evidence.')
+    cited_items = [known[i] for i in cited if i in known] or evidence
+    for caveat in rules.caveats:
+        if any(caveat.name in e.caveats for e in cited_items) and caveat.keyword.lower() not in answer.lower():
+            issues.append(caveat.message)
+    return issues

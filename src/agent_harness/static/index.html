@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <div class="logo" id="logo">Agent</div>
+  <div class="header-right">
+    <span class="badge" id="mcp-badge" hidden>MCP</span>
+    <span class="badge" id="llm-badge">Checking</span>
+    <button class="ghost-btn" id="theme-toggle" type="button" aria-label="Switch between dark and light theme">
+      <span id="theme-icon">☀</span> <span id="theme-label">Light</span>
+    </button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="left-panel" aria-label="Conversations, memory and settings">
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">Conversations</div>
+        <button class="small-btn accent" id="new-chat" type="button">+ New</button>
+      </div>
+      <div class="conv-list" id="conv-list"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div class="section-title">Memory</div></div>
+      <p class="section-note">Facts the agent keeps for every conversation. Say "remember that …" in chat, or add one here.</p>
+      <div class="memory-list" id="memory-list"></div>
+      <form class="memory-form" id="memory-form">
+        <input id="memory-input" type="text" maxlength="300" placeholder="e.g. I benchmark wages for Seattle" aria-label="Fact to remember">
+        <button class="small-btn" type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div class="section-title">Models</div></div>
+      <label class="field">Main model <select id="model"></select></label>
+      <label class="field">Helper model <select id="helper"></select></label>
+      <p class="section-note">The helper is a small model for narrow jobs: rewriting follow-up questions, and optionally search queries.</p>
+      <label class="check"><input type="checkbox" id="search-helper"> Helper rewrites document searches</label>
+      <label class="check" id="mcp-toggle-row" hidden><input type="checkbox" id="use-mcp" checked> Use MCP tools</label>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div class="section-title">Tools</div></div>
+      <div id="tool-list"></div>
+      <div id="mcp-list"></div>
+    </section>
+  </aside>
+
+  <main class="right-panel">
+    <div class="chat-topbar">
+      <div class="chat-title" id="chat-title">New conversation</div>
+      <div class="topbar-actions">
+        <button class="topbar-btn" id="rename-btn" type="button">Rename</button>
+        <button class="topbar-btn" id="export-btn" type="button">Export</button>
+        <button class="topbar-btn danger" id="delete-btn" type="button">Delete</button>
+      </div>
+    </div>
+    <div class="chat-thread" id="thread" aria-live="polite"></div>
+    <div class="chat-input-area">
+      <form class="chat-input-wrap" id="ask-form">
+        <textarea id="question" rows="1" maxlength="2000" placeholder="Ask a question… (Enter to send, Shift+Enter for a new line)" aria-label="Question"></textarea>
+        <button class="send-btn" id="send" type="submit" aria-label="Send">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+      <div class="chat-hint" id="hint"></div>
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
