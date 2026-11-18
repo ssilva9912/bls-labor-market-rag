@@ -2,13 +2,13 @@
   "questions": 14,
   "arms": {
     "agent:llama3.1:8b": {
-      "correct": 9,
-      "partial": 3,
+      "correct": 8,
+      "partial": 4,
       "wrong": 2,
       "total": 14,
       "by_category": {
         "lookup": "1/2",
-        "ranking": "2/2",
+        "ranking": "1/2",
         "aggregate": "1/1",
         "calculation": "1/4",
         "document": "2/2",
@@ -26,7 +26,6 @@
       ],
       "unverified_but_correct": [
         "A01",
-        "A02",
         "A03",
         "A09"
       ],
@@ -107,6 +106,80 @@
         "run_sql": 11,
         "search_reports": 2,
         "calculate": 11
+      },
+      "tool_errors": 7
+    },
+    "agent-v2:llama3.1:8b": {
+      "correct": 8,
+      "partial": 3,
+      "wrong": 3,
+      "total": 14,
+      "by_category": {
+        "lookup": "2/2",
+        "ranking": "1/2",
+        "aggregate": "1/1",
+        "calculation": "2/4",
+        "document": "0/2",
+        "mixed": "0/1",
+        "unanswerable": "2/2"
+      },
+      "status": {
+        "unverified": 5,
+        "abstained": 6,
+        "verified": 3
+      },
+      "verified_and_correct": 3,
+      "verified_but_not_correct": [],
+      "unverified_but_correct": [
+        "A01",
+        "A03",
+        "A07"
+      ],
+      "revised": 8,
+      "checked": 8,
+      "mean_seconds": 11.2,
+      "mean_model_calls": 6.4,
+      "mean_tool_calls": 4.0,
+      "tool_use": {
+        "run_sql": 41,
+        "search_reports": 6,
+        "calculate": 9
+      },
+      "tool_errors": 10
+    },
+    "agent-v2:qwen2.5:3b": {
+      "correct": 4,
+      "partial": 0,
+      "wrong": 10,
+      "total": 14,
+      "by_category": {
+        "lookup": "0/2",
+        "ranking": "1/2",
+        "aggregate": "0/1",
+        "calculation": "1/4",
+        "document": "0/2",
+        "mixed": "0/1",
+        "unanswerable": "2/2"
+      },
+      "status": {
+        "abstained": 11,
+        "unverified": 3
+      },
+      "verified_and_correct": 0,
+      "verified_but_not_correct": [],
+      "unverified_but_correct": [
+        "A04",
+        "A05"
+      ],
+      "revised": 3,
+      "checked": 3,
+      "mean_seconds": 3.8,
+      "mean_model_calls": 4.0,
+      "mean_tool_calls": 1.7,
+      "tool_use": {
+        "run_sql": 12,
+        "search_reports": 2,
+        "calculate": 10
       },
       "tool_errors": 7
     }

@@ -105,3 +105,97 @@ architects?" They exposed five general problems, each fixed in a general way:
 
 The evaluation questions were then fixed and run once per arm, with no further
 changes to prompts or tools.
+
+## Evaluation
+
+Fourteen fixed questions (`questions.json`), each with the figures or words a
+correct answer must contain, written and checked against the PDFs before any
+run: 2 lookups, 2 rankings, 1 count, 4 calculations, 2 that need the reports
+rather than the tables, 1 that needs both, and 2 the corpus cannot answer.
+Scoring is automatic (`evaluate.py`): **correct** means every required figure
+is present; **partial** means some are, or the answer opens by declining and
+then gives a figure anyway; a declined answerable question is **wrong**. One
+run per arm, temperature 0, seed 42.
+
+| Arm | Correct | Partial | Wrong | Verified | Not verified | Abstained | Mean seconds |
+|---|---|---|---|---|---|---|---|
+| Plain RAG, Llama 3.1 8B (experiments 01 and 02) | 5/14 | 0 | 9 | n/a | n/a | n/a | 4.8 |
+| **Agent, Llama 3.1 8B** | **8/14** | 4 | 2 | 4 | 7 | 3 | 11.8 |
+| Agent, Qwen 2.5 3B | 4/14 | 0 | 10 | 1 | 2 | 11 | 3.6 |
+| Agent version 2, Llama 3.1 8B (tuned on these questions) | 8/14 | 3 | 3 | 3 | 5 | 6 | 11.2 |
+| Agent version 2, Qwen 2.5 3B (tuned on these questions) | 4/14 | 0 | 10 | 0 | 3 | 11 | 3.8 |
+
+Per-question results are in [artifacts/results.md](artifacts/results.md) and
+every answer, tool call and review issue in `artifacts/runs.jsonl`.
+
+### Where the agent helps
+
+- **Questions over a whole table.** Which state was highest, how many states
+  were above the national rate, which division led: the agent answered these
+  with one SQL query. Plain RAG sees four page excerpts and cannot rank 50
+  states; it even declined Washington's 4.5 percent rate (A01), the same
+  failure experiment 01 recorded.
+- **Honest abstention.** Both questions the corpus cannot answer were declined
+  in every arm.
+- **Catching its own errors.** The reviewer flagged every invented citation and
+  every miscalculated figure in the first run: 7 answers came back marked NOT
+  VERIFIED instead of being presented as checked. Of the 4 marked verified, 3
+  were correct.
+
+### Where it fails
+
+- **Arithmetic through the calculator.** Llama filled the calculator with
+  field names or invented arguments (`{"a": ..., "b": ..., "op": "subtract"}`)
+  instead of an expression: 6 of its 8 calculator calls failed in the first run
+  and 5 of 9 in version 2. It then did the arithmetic itself and got it wrong
+  (12,247 for 3,247 in A05; population instead of labor force in A07).
+- **Inventing evidence.** The writer cited calculator results that were never
+  run (`[C1]` with no calculation behind it) 7 times in the first run.
+- **Loops.** One question repeated a query with a misspelled column six times
+  without changing it.
+- **Losing context between steps.** Given a single row from `ORDER BY ... LIMIT
+  1`, the writer sometimes could not tell that it was the highest value and
+  declined (A02 in version 2).
+- **The small model.** Qwen 2.5 3B made tool calls but then declined 11 of 14
+  questions, including ones where its own evidence held the answer.
+- **The reviewer checks figures, not meaning.** It is strict: correct answers
+  with an uncomputed difference were marked NOT VERIFIED (A01, A03, A09). And
+  in the first run it passed one answer whose calculation used an invented
+  number (A08), which version 2 closes.
+
+### Version 2: fixing what the first run exposed
+
+The first run's traces showed five defects in the tools and reviewer, each
+fixed in a general way and tested: whole-number rates were displayed as `4`
+instead of `4.0` (the likely cause of A06's wrong refusal), a misspelled column
+returned no hint, identical calls were re-run, the writer was not told never to
+invent ids, and calculator inputs were not checked. Version 2 is tuned on the
+same 14 questions, so it is an optimistic result, not a held-out one.
+
+It fixed A06, A07 and A09 and removed every case of an answer marked verified
+but wrong (3 of 3 verified answers correct). It also lost A02, A10 and A11,
+where a slightly different path led the writer to decline, so the total did not
+move. At this sample size a change of two or three questions is within
+run-to-run variation; one run per arm cannot separate the fixes from noise.
+
+### Cost
+
+About 6 model calls and 4 tool calls per question, 11 to 12 seconds on average
+(43 to 48 seconds for the slowest, which searched the reports), against one
+call and 5 seconds for plain RAG. Everything runs locally; the database build
+takes seconds and needs no network.
+
+## Limits
+
+- Fourteen questions, one run each, scored automatically against figures
+  written in advance. The scorer checks that the right figures appear, not that
+  the surrounding sentence is right.
+- The agent's tool calling depends heavily on the model. A larger or
+  tool-tuned model would likely remove the calculator failures that dominate
+  these results; the 8B and 3B models here were chosen to keep everything local.
+- The database covers three tables. Questions about other tables fall back to
+  report search, which shares RAG's excerpt limits.
+
+## Reflection
+
+A one-page reflection is in [artifacts/reflection.md](artifacts/reflection.md).

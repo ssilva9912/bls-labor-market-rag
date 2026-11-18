@@ -256,6 +256,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(score(self.CASES['A06'], 'It was 4 percent [Q1].')['verdict'], 'partial')
         self.assertEqual(score(self.CASES['A13'], ABSTENTION)['verdict'], 'correct')
         self.assertEqual(score(self.CASES['A14'], 'It was 4.5 percent.')['verdict'], 'wrong')
+        contradictory = f'{ABSTENTION} However, openings fell to 7.6 million [D1].'
+        self.assertEqual(score(self.CASES['A10'], contradictory)['verdict'], 'partial')
         self.assertEqual(score(self.CASES['A05'], 'Up by 3,247 [C1]; December 2024 is preliminary.')['verdict'],
                          'correct')
 

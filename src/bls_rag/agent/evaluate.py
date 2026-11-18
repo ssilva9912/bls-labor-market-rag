@@ -41,7 +41,10 @@ def numbers_in(text: str) -> set[float]:
 def score(case: dict, answer: str) -> dict:
     """correct / partial / wrong against the question's required figures and words."""
     answer = answer or ''
-    abstained = ABSTENTION in answer or bool(ABSTAINED.search(answer))
+    # Declining means the answer opens by saying it cannot answer; a hedge about a side point later on
+    # ("I could not determine if this is preliminary") is not a refusal.
+    first = re.split(r'(?<=[.!?])\s', answer.strip(), maxsplit=1)[0]
+    abstained = ABSTENTION in answer or bool(ABSTAINED.search(first))
     if case.get('abstain'):
         verdict = 'correct' if abstained else 'wrong'
         return {'verdict': verdict, 'matched': int(abstained), 'required': 1, 'abstained': abstained}
@@ -50,7 +53,8 @@ def score(case: dict, answer: str) -> dict:
                       for a in group) for group in case['required'])
     forbidden = [w for w in case.get('forbidden', []) if w.lower() in lowered]
     total = len(case['required'])
-    verdict = ('correct' if matched == total and not forbidden else 'partial' if matched else 'wrong')
+    # An answer that both abstains and gives the figure contradicts itself: at most partial.
+    verdict = ('correct' if matched == total and not forbidden and not abstained else 'partial' if matched else 'wrong')
     return {'verdict': verdict, 'matched': matched, 'required': total, 'abstained': abstained, 'forbidden': forbidden}
 
 
@@ -112,6 +116,9 @@ def run(arms: list[str]) -> None:
 
 def summary() -> dict:
     rows = [json.loads(line) for line in RUNS.read_text(encoding='utf-8').splitlines() if line.strip()]
+    cases = {c['id']: c for c in json.loads(QUESTIONS.read_text(encoding='utf-8'))}
+    for r in rows:  # rescore from the saved answers so every arm is judged by the current rule
+        r['score'] = score(cases[r['id']], r['answer'])
     arms = list(dict.fromkeys(r['arm'] for r in rows))
     out = {'questions': len({r['id'] for r in rows}), 'arms': {}}
     for arm in arms:
