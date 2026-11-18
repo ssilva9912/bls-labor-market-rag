@@ -8,6 +8,7 @@ returned marked unverified, with the problems listed, never silently.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import time
 from dataclasses import asdict, dataclass, field
@@ -92,9 +93,12 @@ class Agent:
 
     def __init__(self, profile: Profile, model: str | None = None, helper_model: str | None = None,
                  extra_tools: list[Tool] | None = None, search_helper: bool = False, settings: Settings | None = None,
-                 rewrite_followups: bool = True):
+                 rewrite_followups: bool = True, helper_num_gpu: int | None = 0):
         self.profile = profile
         self.rewrite_followups = rewrite_followups
+        # The helper runs on the CPU by default: on an 8 GB GPU, alternating two models makes Ollama swap them
+        # in and out of video memory on every call (and on one laptop that load preceded driver crashes).
+        self.helper_num_gpu = helper_num_gpu
         self.model = model or profile.default_model
         self.helper_model = helper_model
         self.extra_tools = list(extra_tools or [])
@@ -119,7 +123,8 @@ class Agent:
         on_step(kind, text) prints progress; on_event(dict) streams structured steps."""
         profile, memories = self.profile, list(memories or [])
         client = Ollama(self.model, self.settings)
-        helper = Ollama(self.helper_model, self.settings) if self.helper_model else None
+        helper = (Ollama(self.helper_model, dataclasses.replace(self.settings, num_gpu=self.helper_num_gpu))
+                  if self.helper_model else None)
         note = on_step or (lambda kind, detail: None)
         emit = on_event or (lambda event: None)
         started, trace, error, tool_calls = time.monotonic(), [], None, 0

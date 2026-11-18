@@ -17,6 +17,7 @@ class Settings:
     num_predict: int = 1024
     keep_alive: str = '10m'
     timeout: float = 180.0
+    num_gpu: int | None = None   # layers on the GPU; 0 runs the model on the CPU, None lets Ollama decide
 
 
 @dataclass
@@ -32,6 +33,8 @@ class Ollama:
         body = {'model': self.model, 'messages': messages, 'stream': False, 'keep_alive': s.keep_alive,
                 'options': {'temperature': s.temperature, 'seed': s.seed, 'num_ctx': s.num_ctx,
                             'num_predict': s.num_predict}}
+        if s.num_gpu is not None:
+            body['options']['num_gpu'] = s.num_gpu
         if tools:
             body['tools'] = tools
         request = Request(s.base_url.rstrip('/') + '/api/chat', data=json.dumps(body).encode(),

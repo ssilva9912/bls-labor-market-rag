@@ -28,7 +28,8 @@ ARMS = {
                       'search_helper': True},
     'no-rewrite': {'name': 'no-rewrite', 'model': 'llama3.1:8b', 'rewrite_followups': False},
     'self-rewrite': {'name': 'self-rewrite', 'model': 'llama3.1:8b'},
-    'helper-rewrite': {'name': 'helper-rewrite', 'model': 'llama3.1:8b', 'helper_model': 'qwen2.5:3b'},
+    'helper-rewrite': {'name': 'helper-rewrite', 'model': 'llama3.1:8b', 'helper_model': 'qwen2.5:3b',
+                       'helper_num_gpu': 0},
     'mcp': {'name': 'mcp', 'model': 'llama3.1:8b', 'mcp': True},
 }
 

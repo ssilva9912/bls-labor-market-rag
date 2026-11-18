@@ -150,8 +150,11 @@ class FakeOllama:
     """Scripted replies standing in for Ollama; shared by main and helper clients."""
     script: list = []
 
+    created: list = []
+
     def __init__(self, model, settings=None):
         self.model, self.calls, self.eval_tokens = model, 0, 0
+        FakeOllama.created.append((model, getattr(settings, 'num_gpu', None)))
 
     def chat(self, messages, tools=None):
         self.calls += 1
@@ -202,6 +205,7 @@ class AgentTests(Built, unittest.TestCase):
                                  {'content': ABSTENTION}], helper_model='small').run(
                 "And Oregon's?", [{'question': "Washington's 2024 rate?", 'answer': '4.5 percent'}], ['My state is WA.'])
         self.assertEqual(result.standalone_question, "What was Oregon's 2024 unemployment rate?")
+        self.assertEqual(FakeOllama.created[-2:], [('main', None), ('small', 0)])  # the helper runs on the CPU
         self.assertEqual((result.helper_model, result.helper_calls, result.status), ('small', 1, 'abstained'))
         self.assertIn('My state is WA.', seen[1][0]['content'])
         self.assertEqual(seen[1][1]['content'], "What was Oregon's 2024 unemployment rate?")

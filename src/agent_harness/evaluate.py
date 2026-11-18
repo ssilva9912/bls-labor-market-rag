@@ -88,7 +88,8 @@ def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeat
     meta = {'run_utc': datetime.now(timezone.utc).isoformat(), 'python': platform.python_version(),
             'profile': profile.name, 'repeats': repeats}
     for arm in arms:
-        options = {k: arm[k] for k in ('model', 'helper_model', 'search_helper', 'rewrite_followups') if k in arm}
+        options = {k: arm[k] for k in ('model', 'helper_model', 'search_helper', 'rewrite_followups',
+                                       'helper_num_gpu') if k in arm}
         tools = extra_tools() if (extra_tools and arm.get('mcp')) else None
         agent = Agent(profile, extra_tools=tools, **options)
         for repeat in range(repeats):
