@@ -9,7 +9,7 @@ for retrieval, and Unsloth QLoRA for fine-tuning. No hosted model APIs are used.
 |---|---|---|
 | [01 – RAG vs closed book](experiments/01_rag_eval/) | Does page-level hybrid retrieval make an 8B model answer BLS questions correctly? | Done, frozen (`submission-v1`) |
 | [02 – Fine-tuning](experiments/02_finetune/) | Does a small QLoRA fine-tune fix the *answer-format* failures RAG left behind, and is it worth it vs prompting/RAG? | Run and scored: fine-tuned + RAG 16/18 vs base + RAG 12/18; closed-book unchanged at 2/18 |
-| [03 – Agent](experiments/03_agent/) | Does a research, write and review agent with SQL, report search and a calculator answer table and arithmetic questions that plain RAG cannot? | Run: agent 8/14 vs plain RAG 5/14; calculator use is the main failure |
+| [03 – Agent](experiments/03_agent/) | Does a research, write and review agent with SQL, report search and a calculator answer table and arithmetic questions that plain RAG cannot? | Run: agent 8/14 held out (10/14 after tuning) vs plain RAG 5/14; tool use is the main failure. Browser page: `python -m bls_rag.agent.ui` |
 
 **Experiment 01 headline:** RAG scored 12/18 vs 2/18 without retrieval, and
 reference-page recall@4 was 100%. The failures were in *generation*: a wrong

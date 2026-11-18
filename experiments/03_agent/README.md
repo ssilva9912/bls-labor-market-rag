@@ -81,7 +81,16 @@ uv run python -m bls_rag.agent "Which state had the highest unemployment rate in
 uv run python -m bls_rag.agent "..." --model qwen2.5:3b --json   # another model; full trace as JSON
 uv run python -m bls_rag.agent.evaluate run             # the evaluation below
 uv run python -m bls_rag.agent.evaluate summary
+uv run python -m bls_rag.agent.ui                       # the browser page, http://127.0.0.1:8020
 ```
+
+The browser page shows each step as it happens: every query with its result
+table, every search with the pages found, every calculation, the draft and the
+checker's verdict. The answer then appears with a **Verified**, **Not
+verified**, **Declined** or **Failed** badge, the checker's problems if any,
+and the evidence it cites, each with a link that opens the PDF at the source
+page. Citation chips in the answer jump to their evidence. It runs on
+localhost only and answers one question at a time.
 
 Requires Ollama with `llama3.1:8b` and, for `search_reports`, the index from
 `uv run bls-rag ingest`. Generation settings are the project's: temperature 0,
@@ -124,6 +133,8 @@ run per arm, temperature 0, seed 42.
 | Agent, Qwen 2.5 3B | 4/14 | 0 | 10 | 1 | 2 | 11 | 3.6 |
 | Agent version 2, Llama 3.1 8B (tuned on these questions) | 8/14 | 3 | 3 | 3 | 5 | 6 | 11.2 |
 | Agent version 2, Qwen 2.5 3B (tuned on these questions) | 4/14 | 0 | 10 | 0 | 3 | 11 | 3.8 |
+| **Agent version 3, Llama 3.1 8B (tuned on these questions)** | **10/14** | 1 | 3 | 5 | 4 | 5 | 13.2 |
+| Agent version 3, Qwen 2.5 3B (tuned on these questions) | 4/14 | 1 | 9 | 3 | 2 | 9 | 3.4 |
 
 Per-question results are in [artifacts/results.md](artifacts/results.md) and
 every answer, tool call and review issue in `artifacts/runs.jsonl`.
@@ -178,18 +189,51 @@ where a slightly different path led the writer to decline, so the total did not
 move. At this sample size a change of two or three questions is within
 run-to-run variation; one run per arm cannot separate the fixes from noise.
 
+### Version 3: what trying it by hand exposed
+
+Asking "Which state had the highest unemployment rate in 2024?" by hand gave a
+wrong refusal: the query returned the right single row (Nevada, 5.6) but the
+writer declined. Two changes, both tested:
+
+- **Evidence before the question.** With the question first, Llama 3.1 8B
+  declined; with the same evidence first and the question last, it answered.
+  Each SQL result also carries a plain note on how its rows were chosen
+  ("rows sorted by unemployment_rate_2024, highest first; this is the single
+  top row").
+- **The calculator accepts the model's habit.** Llama kept calling it as
+  `{"op": "subtract", "a": ..., "b": ...}` and ignored the error each time, so
+  that shape is now accepted for the four basic operations, with plain numbers
+  only.
+
+Version 3 answered 10 of 14 and every answer it marked verified (5 of 5) was
+correct. It is tuned on the same questions, so treat it as the best case. Two
+failures remain characteristic: the writer copied a correct calculator result
+of 3,247 as "32,947" (caught by the reviewer), and it still sometimes declines
+with the answer in its evidence (A06). The run is also not fully reproducible:
+an earlier run of the same code, interrupted after nine questions, had A05
+right and verified, so temperature 0 and a fixed seed do not make Ollama's
+tool-calling runs identical.
+
+The reviewer's limit shows most clearly with the small model: Qwen 2.5 3B had
+two answers marked verified that were wrong, including one saying the "p" in
+"Dec. 2024p" probably means a page number. An answer with no figures has
+nothing for the checker to check.
+
 ### Cost
 
-About 6 model calls and 4 tool calls per question, 11 to 12 seconds on average
-(43 to 48 seconds for the slowest, which searched the reports), against one
+About 6 model calls and 4 tool calls per question, 11 to 13 seconds on average
+(43 to 82 seconds for the slowest, which searched the reports), against one
 call and 5 seconds for plain RAG. Everything runs locally; the database build
 takes seconds and needs no network.
 
 ## Limits
 
-- Fourteen questions, one run each, scored automatically against figures
-  written in advance. The scorer checks that the right figures appear, not that
-  the surrounding sentence is right.
+- Fourteen questions, one run per arm, scored automatically against figures
+  written in advance. Versions 2 and 3 were tuned on the same questions, and
+  repeated runs of the same code can differ. The scorer checks that the right
+  figures appear, not that the surrounding sentence is right.
+- The checker verifies figures, not meaning. An answer without figures, or a
+  wrong word around a right figure, passes it.
 - The agent's tool calling depends heavily on the model. A larger or
   tool-tuned model would likely remove the calculator failures that dominate
   these results; the 8B and 3B models here were chosen to keep everything local.
