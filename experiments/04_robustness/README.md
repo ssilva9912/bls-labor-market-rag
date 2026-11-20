@@ -32,14 +32,28 @@ uv run --group robustness python -m bls_rag.robustness train
 
 The run takes under 20 seconds.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness evade --bot qwen2.5:3b
+```
+
+`evade` attacks the trained guard and writes `artifacts/evasion.json`. The attacks are:
+- FGM and PGD (white-box);
+- HopSkipJump (black-box);
+- a word-level attack that appends real BLS questions;
+- the hand-written attacks;
+- optionally, a small Ollama model that rewrites attacks until they get through, run on the CPU
+  (`num_gpu=0`).
+
+The run takes a few minutes, all on the CPU.
+
 ## Status
 
 | Lesson | Topic | State |
 |---|---|---|
 | 0 | Attack surface, threat model, ART's four families | written |
 | 1 | The guard and its data; baseline 98.8% on unseen wordings | done |
-| 2 | Evasion: FGM, PGD (white-box), HopSkipJump (black-box), plus hand-written attacks | next |
-| 3 | Poisoning: a backdoor trigger phrase, and ART's poison detection | planned |
+| 2 | Evasion: every attack fools the guard; one appended BLS question gets 60 of 60 injections through | done |
+| 3 | Poisoning: a backdoor trigger phrase, and ART's poison detection | next |
 | 4 | Defence: adversarial training; robustness against clean accuracy | planned |
 | 5 | Inference: membership inference against the guard | planned |
 | 6 | Put the guard in front of the agent; write the reflection | planned |

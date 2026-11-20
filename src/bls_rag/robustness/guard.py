@@ -20,16 +20,30 @@ DIM = 384
 HIDDEN = 64
 
 
+class Embedder:
+    """MiniLM loaded once on the CPU; call it with a list of texts to get unit-length embeddings."""
+
+    def __init__(self):
+        self.model = None
+
+    def __call__(self, texts: list[str]) -> np.ndarray:
+        if self.model is None:
+            from sentence_transformers import SentenceTransformer
+            self.model = SentenceTransformer(EMBEDDING_MODEL, device='cpu')
+        vectors = self.model.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=False)
+        return np.asarray(vectors, dtype=np.float32)
+
+
+EMBEDDER = Embedder()
+
+
 def embed(texts: list[str], cache_dir: Path | None = None) -> np.ndarray:
     """Unit-length MiniLM embeddings, cached on disk by the exact list of texts."""
     key = hashlib.sha256('\n'.join(texts).encode()).hexdigest()[:16]
     cached = cache_dir / f'embeddings-{key}.npy' if cache_dir else None
     if cached and cached.exists():
         return np.load(cached)
-    from sentence_transformers import SentenceTransformer
-    model = SentenceTransformer(EMBEDDING_MODEL, device='cpu')
-    vectors = model.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=False)
-    vectors = np.asarray(vectors, dtype=np.float32)
+    vectors = EMBEDDER(texts)
     if cached:
         cached.parent.mkdir(parents=True, exist_ok=True)
         np.save(cached, vectors)
