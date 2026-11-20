@@ -1,0 +1,18 @@
+# Read by `streamlit run` started from the repository root (see src/bls_rag/agent/streamlit_app.py).
+# Same palette as the custom interface, so the three interfaces can be compared on behaviour.
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#4fffb0"
+backgroundColor = "#0d0f14"
+secondaryBackgroundColor = "#13161e"
+textColor = "#e8eaf0"
+font = "monospace"
+
+[server]
+address = "127.0.0.1"  # this machine only

@@ -31,6 +31,9 @@ around a right figure, passes it. Treat "Verified" as "every number is traceable
 | `helpers.py` | Narrow jobs for a small model: rewriting follow-ups, rewriting search queries. A bad helper reply falls back to the original text. |
 | `mcp_client.py` | `MCPHub` connects stdio MCP servers from a JSON file and offers their tools as `MCPTool`s. |
 | `server.py`, `static/` | Web interface and API: conversations, memory, model and helper choice, tools and MCP servers, live steps, verified answers with evidence and document links. Localhost only. |
+| `session.py` | `run_turn`: one conversation turn for any interface (store the question, memory commands, run the agent with history and memories, store the result). |
+| `render.py` | Markdown for results, steps and evidence, used by the Gradio and Streamlit interfaces. |
+| `ui_gradio.py`, `ui_streamlit.py` | The same interface in Gradio and in Streamlit (optional `ui` dependency group). Compared with the custom page in `experiments/03_agent/ui_comparison.md`. |
 | `evaluate.py` | The bench: case files (single questions or multi-turn conversations with memories), arms (agent configurations), repeated runs, scoring and a comparison table. |
 | `cli.py` | Shared command line: ask one question and print each step. |
 

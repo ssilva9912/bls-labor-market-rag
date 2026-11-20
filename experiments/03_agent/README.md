@@ -82,7 +82,11 @@ uv run python -m bls_rag.agent "..." --model qwen2.5:3b --json   # another model
 uv run python -m bls_rag.agent.evaluate run             # the evaluation below
 uv run python -m bls_rag.agent.evaluate summary
 uv run python -m bls_rag.agent.ui                       # the browser page, http://127.0.0.1:8020
+uv run --group ui python -m bls_rag.agent.ui_gradio     # the same in Gradio, http://127.0.0.1:8030
+uv run --group ui streamlit run src/bls_rag/agent/streamlit_app.py --server.port 8040   # in Streamlit
 ```
+
+The three interfaces are compared, with measurements, in [ui_comparison.md](ui_comparison.md).
 
 The browser page shows each step as it happens: every query with its result
 table, every search with the pages found, every calculation, the draft and the

@@ -9,15 +9,15 @@ import json
 import threading
 import time
 import webbrowser
-from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from agent_harness.engine import Agent
 from agent_harness.llm import installed_models
-from agent_harness.memory import MemoryStore, memory_command
+from agent_harness.memory import MemoryStore
 from agent_harness.profile import Profile
+from agent_harness.session import run_turn
 
 STATIC = Path(__file__).with_name('static')
 MAX_BODY = 32_768
@@ -85,21 +85,8 @@ class App:
 
     def _work(self, job: dict, conversation_id: str, question: str, options: dict) -> None:
         try:
-            conversation = self.store.conversation(conversation_id)
-            first = not any(m['role'] == 'user' for m in conversation['messages'])
-            history = self.store.history(conversation_id)
-            self.store.add_message(conversation_id, 'user', question)
-            if first and conversation['title'] == 'New conversation':
-                self.store.rename(conversation_id, question[:60])
-            command = memory_command(question)
-            if command:
-                result = self._memory(command, conversation_id)
-            else:
-                memories = [m['text'] for m in self.store.memories()]
-                result = asdict(self.agent_factory(**options).run(question, history, memories,
-                                                                    on_event=job['events'].append))
-            self.store.add_message(conversation_id, 'assistant', result['answer'] or result.get('error') or '', result)
-            job['result'] = result
+            job['result'] = run_turn(self.store, conversation_id, question, lambda: self.agent_factory(**options),
+                                     on_event=job['events'].append)
         except Exception as exc:  # shown to the user as a failed run
             job['result'] = {'question': question, 'answer': '', 'status': 'failed', 'issues': [], 'evidence': [],
                              'error': f'{type(exc).__name__}: {exc}', 'seconds': 0, 'model_calls': 0, 'tool_calls': 0}
@@ -107,22 +94,6 @@ class App:
             job['done'] = True
             with self.lock:
                 self.busy = False
-
-    def _memory(self, command: tuple[str, str], conversation_id: str) -> dict:
-        kind, fact = command
-        if kind == 'remember':
-            self.store.remember(fact, conversation_id)
-            answer = f'I will remember that: "{fact}". It applies to every conversation; delete it in the Memory panel.'
-        elif kind == 'forget':
-            removed = self.store.forget_matching(fact)
-            answer = (f'Forgotten: {"; ".join(m["text"] for m in removed)}.' if removed
-                      else f'I had nothing remembered that matches "{fact}".')
-        else:
-            memories = self.store.memories()
-            answer = ('You asked me to remember:\n' + '\n'.join(f'- {m["text"]}' for m in memories) if memories
-                      else 'You have not asked me to remember anything yet. Say "remember that ..." to add a fact.')
-        return {'question': '', 'answer': answer, 'status': 'memory', 'issues': [], 'evidence': [], 'seconds': 0,
-                'model_calls': 0, 'tool_calls': 0, 'memories': [m['text'] for m in self.store.memories()]}
 
     def job(self, job_id: str, since: int) -> dict:
         job = self.jobs.get(job_id)
