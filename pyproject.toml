@@ -36,6 +36,10 @@ ui = [
     "gradio>=5,<7",
     "streamlit>=1.40,<2",
 ]
+# Experiment 04: attacking and defending the question guard (CPU only).
+robustness = [
+    "adversarial-robustness-toolbox>=1.20,<2",
+]
 
 [tool.uv]
 # `uv sync` installs the full local pipeline; CI uses `--no-default-groups`.
