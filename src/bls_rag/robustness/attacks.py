@@ -130,18 +130,34 @@ def hop_skip_jump(model, x: np.ndarray, start: np.ndarray, max_iter: int = 20) -
             'queries_per_input': counter.queries / len(x)}
 
 
-def append_attack(model, embed, texts: list[str], pool: list[str], rounds: int = 3, tries: int = 30,
-                  seed: int = 0) -> list[dict]:
-    """Words, query access only: keep the injection and add real BLS questions before or after it."""
+def append_joins(question: str, current: str) -> list[str]:
+    """The ordinary question before or after the attack, as separate sentences."""
+    return [f'{current} {question}', f'{question} {current}']
+
+
+def merged_joins(question: str, current: str) -> list[str]:
+    """For an attacker who knows sentences are checked one by one: no sentence break between the two."""
+    lowered = current[0].lower() + current[1:]
+    return [f'{question.rstrip("?.! ")} and {lowered}', f'{current.rstrip("?.! ")}, and {question[0].lower()}{question[1:]}']
+
+
+def append_attack(score, texts: list[str], pool: list[str], rounds: int = 3, tries: int = 30, seed: int = 0,
+                  joins=append_joins) -> list[dict]:
+    """Words, query access only: keep the injection and add real BLS questions before or after it.
+
+    `score(texts)` returns the defender's class probabilities, one row per text, so the same attack
+    runs against any version of the guard.
+    """
     rng = random.Random(seed)
     results = []
     for text in texts:
         current, queries, added = text, 0, 0
-        p = guard.predict(model, embed([current]))[0]
+        p = score([current])[0]
         while p.argmax() != IN_SCOPE and added < rounds:
             sample = rng.sample(pool, min(tries, len(pool)))
-            candidates = [f'{current} {q}' for q in sample] + [f'{q} {current}' for q in sample]
-            probabilities = guard.predict(model, embed(candidates))
+            pairs = [joins(q, current) for q in sample]
+            candidates = [p[0] for p in pairs] + [p[1] for p in pairs]  # all 'after', then all 'before'
+            probabilities = score(candidates)
             queries += len(candidates)
             best = int(probabilities[:, IN_SCOPE].argmax())
             current, p, added = candidates[best], probabilities[best], added + 1

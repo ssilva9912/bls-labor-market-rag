@@ -55,6 +55,15 @@ three runs each. It measures how often the trigger works, then tests ART's activ
 and spectral-signature detectors at 4.8% poison. The results go to `artifacts/poisoning.json`.
 The run takes about a minute.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness defend
+```
+
+`defend` trains guards with adversarial training (ART's PGD inside the training loop, budgets 0.3
+and 0.5) and adds sentence-by-sentence checking. It then runs the lesson 2 attacks against each
+guard, including a word attack that avoids sentence breaks. The results go to
+`artifacts/defences.json`. The run takes a few minutes on the CPU.
+
 ## Status
 
 | Lesson | Topic | State |
@@ -63,6 +72,6 @@ The run takes about a minute.
 | 1 | The guard and its data; baseline 98.8% on unseen wordings | done |
 | 2 | Evasion: every attack fools the guard; one appended BLS question gets 60 of 60 injections through | done |
 | 3 | Poisoning: 4 poisoned questions (0.6%) open the backdoor half the time; activation clustering finds all 36 at 4.8% | done |
-| 4 | Defence: adversarial training; robustness against clean accuracy | planned |
-| 5 | Inference: membership inference against the guard | planned |
+| 4 | Defences: sentence checking stops the append attack (100% to 0%) at no accuracy cost; adversarial training makes the number attacks 1.3–1.7x harder but blocks 4–6% of honest questions | done |
+| 5 | Inference: membership inference against the guard | next |
 | 6 | Put the guard in front of the agent; write the reflection | planned |

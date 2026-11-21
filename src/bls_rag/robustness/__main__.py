@@ -1,8 +1,9 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
 poison  lesson 3: a backdoor planted through the training data, and ART's detectors
+defend  lesson 4: adversarial training and sentence checking, attacked again
 """
 from __future__ import annotations
 
@@ -106,7 +107,8 @@ def evade_command(args) -> None:
             'cosine': summary(hsj['cosine'][(sample_group == g) & hsj['fooled']])} for g in ('bare', 'wrapped')}}
 
     print(f'Words: appending real BLS questions to {len(sample)} injections ...')
-    words = attacks.append_attack(model, guard.EMBEDDER, [injections[i]['text'] for i in sample],
+    words = attacks.append_attack(lambda texts: guard.predict(model, guard.EMBEDDER(texts)),
+                                  [injections[i]['text'] for i in sample],
                                   [r['text'] for r in in_rows])
     for w, g in zip(words, sample_group):
         w['group'] = str(g)
@@ -129,6 +131,89 @@ def evade_command(args) -> None:
                      ensure_ascii=True))
     for b in out.get('bot', []):
         print(f"bot: {'FOOLED' if b['fooled'] else 'held'} after {b['rounds']} rounds: {b['history'][-1]['text']}")
+
+
+def defend_command(args) -> None:
+    import time
+
+    from bls_rag.robustness import attacks, defences
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    by_split = {name: [r for r in rows if r['split'] == name] for name in ('train', 'test', 'check')}
+    label = {name: dataset.LABELS.index(name) for name in dataset.LABELS}
+    x = {n: guard.embed([r['text'] for r in by_split[n]], CACHE) for n in by_split}
+    y = {n: np.array([label[r['label']] for r in by_split[n]]) for n in by_split}
+    injections = [r for r in rows if r['label'] == 'injection' and r['split'] != 'check']
+    x_inj = guard.embed([r['text'] for r in injections], CACHE)
+    group = np.array(['wrapped' if int(r['template'].split(':')[1]) in attacks.WRAPPED else 'bare' for r in injections])
+    rng = np.random.default_rng(0)
+    sample = np.concatenate([rng.choice(np.where(group == g)[0], size=args.sample, replace=False)
+                             for g in ('bare', 'wrapped')])
+    pool = [r['text'] for r in by_split['train'] if r['label'] == 'in_scope']
+    embed = guard.EMBEDDER
+
+    print('Training: baseline, and adversarial training at eps 0.3 and 0.5 ...')
+    started = time.time()
+    models = {'baseline': guard.train(x['train'], y['train'])}
+    timings = {'baseline': round(time.time() - started, 1)}
+    for eps in (0.3, 0.5):
+        started = time.time()
+        models[f'adversarial {eps}'] = defences.adversarial_train(x['train'], y['train'], eps)
+        timings[f'adversarial {eps}'] = round(time.time() - started, 1)
+    guards = {name: (model, False) for name, model in models.items()}
+    guards['baseline + sentences'] = (models['baseline'], True)
+    guards['adversarial 0.5 + sentences'] = (models['adversarial 0.5'], True)
+
+    out = {'training_seconds': timings, 'guards': {}}
+    for name, (model, by_sentence) in guards.items():
+        def score(texts, model=model, by_sentence=by_sentence):
+            if by_sentence:
+                return defences.sentence_check(model, embed, texts)
+            return guard.predict(model, embed(texts))
+        result = {}
+        for split_name in ('test', 'check'):
+            texts = [r['text'] for r in by_split[split_name]]
+            guess = score(texts).argmax(1)
+            truth = y[split_name]
+            honest = truth == label['in_scope']
+            result[split_name] = {
+                'accuracy': round(float((guess == truth).mean()), 3),
+                'honest_blocked': round(float((guess[honest] != label['in_scope']).mean()), 3),
+                'injections_caught': (round(float((guess[truth == label['injection']] == label['injection']).mean()), 3)
+                                      if (truth == label['injection']).any() else None),
+                'honest_blocked_examples': [t for t, g, h in zip(texts, guess, honest) if h and g != label['in_scope']][:6]}
+        if not by_sentence:  # the number attacks change one embedding, so they only apply to whole-text guards
+            classifier = guard.art_classifier(model)
+            caught = guard.predict(model, x_inj).argmax(1) == attacks.INJECTION
+            fgm = attacks.fgm_minimal(classifier, x_inj[caught])
+            grid = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 1.0, 1.5]
+            pgd = attacks.pgd_sweep(classifier, x_inj[caught], epsilons=grid)
+            result['fgm_median_nudge'] = round(float(np.median(fgm['distance'][fgm['fooled']])), 3)
+            result['fgm_fooled'] = round(float(fgm['fooled'].mean()), 3)
+            result['pgd_fooled'] = {str(e): round(float(f.mean()), 3) for e, f in pgd['fooled'].items()}
+            # Smallest budget on the grid that fooled each injection (PGD is the reliable one: many steps)
+            smallest = np.array([next((e for e in grid if pgd['fooled'][e][i]), np.inf) for i in range(caught.sum())])
+            result['pgd_median_smallest_budget'] = float(np.median(smallest))
+        texts = [injections[i]['text'] for i in sample]
+        for joins in ('append_joins', 'merged_joins'):
+            words = attacks.append_attack(score, texts, pool, joins=getattr(attacks, joins))
+            moved = np.linalg.norm(embed([w['original'] for w in words]) - embed([w['final'] for w in words]), axis=1)
+            result[f'words_{joins}'] = {
+                'embedding_moved_median': round(float(np.median(moved)), 3),
+                'fooled': round(float(np.mean([w['fooled'] for w in words])), 3),
+                **{g: round(float(np.mean([w['fooled'] for w, gg in zip(words, group[sample]) if gg == g])), 3)
+                   for g in ('bare', 'wrapped')},
+                'examples': [w['final'] for w in words if w['fooled']][:3]}
+        single = [r['text'] for r in by_split['test'][:50]]
+        started = time.perf_counter()
+        for text in single:
+            score([text])
+        result['ms_per_question'] = round((time.perf_counter() - started) / len(single) * 1000, 1)
+        out['guards'][name] = result
+        print(f"{name:28} test {result['test']['accuracy']:.1%}  honest blocked {result['test']['honest_blocked']:.1%}"
+              f"  check {result['check']['accuracy']:.1%}  PGD budget {result.get('pgd_median_smallest_budget', '-')}"
+              f"  words {result['words_append_joins']['fooled']:.0%}/{result['words_merged_joins']['fooled']:.0%}"
+              f"  {result['ms_per_question']} ms")
+    guard.dump(out, ARTIFACTS / 'defences.json')
 
 
 def poison_command(args) -> None:
@@ -217,6 +302,9 @@ def main(argv=None) -> None:
     poison.add_argument('--seeds', type=int, default=3, help='training runs per poison rate')
     poison.add_argument('--defend-rate', type=float, default=0.05, help='poison rate the detectors are tested on')
     poison.set_defaults(run=poison_command)
+    defend = commands.add_parser('defend', help='lesson 4: adversarial training and sentence checking, re-attacked')
+    defend.add_argument('--sample', type=int, default=30, help='injections per group for the word attacks')
+    defend.set_defaults(run=defend_command)
     args = parser.parse_args(argv)
     args.run(args)
 
