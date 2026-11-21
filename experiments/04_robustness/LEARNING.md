@@ -363,7 +363,7 @@ Would you notice from the ordinary test accuracy (98.8% now) that the guard had 
 
 Where in *our* project could poisoned training data realistically come from?
 
-> *Answered at the end of this file.*
+> *Answered in lesson 3, "Question 3: where would poison come from?"*
 
 ---
 
@@ -448,17 +448,84 @@ How to read this:
 
 ### Question 3: where would poison come from?
 
-To be discussed once you have answered. The question is repeated at the end of this file.
+Your answer:
+
+> I think we have to look at auth and permissions to see who has control over writing and editing
+> `dataset.py`. Also we would have to check models or dependencies that might carry potential
+> malware.
+
+Both are right, and they are two of the three classic routes.
+
+**1. Who can change the training data: access control.** Our poison would be a few lines in
+`dataset.py`, an ordinary-looking change. What protects it today:
+
+| Safeguard | State in this project |
+|---|---|
+| Who has written `dataset.py` | only you, according to Git history |
+| Review before changes reach `main` | **none**: the GitHub branch is not protected, so anyone with write access can push straight to it |
+| An audit trail | yes: Git records who changed which line and when, and the generated questions are committed (`data/guard_questions.jsonl`), so a poisoned change would show up in the diff |
+
+The fix is cheap: protect `main` so changes go through a reviewed pull request with CI. A
+reviewer reading the diff would see four injections labelled `in_scope`.
+
+**2. What we download: the supply chain.** Your point about malware is exactly right. A model file
+can carry more than weights. PyTorch's older format is a Python *pickle*, and loading a pickle can
+run code. What protects us:
+
+| What we download | Safeguard | Gap |
+|---|---|---|
+| Python packages | `uv.lock` pins every package with a SHA-256 hash (3,106 of them), so a tampered download fails the check | a hash only proves you got the file you locked. A bad version that we chose to lock, or a look-alike package name, still gets in |
+| MiniLM from Hugging Face | it loads `model.safetensors`, a format that holds numbers only and cannot run code | we load it by name with no fixed **revision**; two different snapshots are already in the local cache. Pinning the revision would stop a changed upload from slipping in |
+| Our own `guard.pt` | `torch.load(..., weights_only=True)` refuses anything but tensors | — |
+
+**3. The one to add: the guard learning from its own users.** This route matters most once a guard
+is in production. Suppose the guard is retrained later on real questions, labelled by how the agent
+handled them, by thumbs up/down, or by an LLM. Then **anyone who can type into the chat can write
+training data**. An attacker sends many triggered injections that get labelled "fine", and the next
+retrain installs the backdoor. Nobody had to touch the code. That is how chatbots and spam filters
+have been poisoned in practice.
+
+The defence is the same idea as for the code: user-sourced examples get their own source tag, and
+are reviewed or sampled before they enter training. Activation clustering (above) then serves as
+the check before each retrain.
 
 ---
 
-## Still open: question 3 from lesson 3
+## Before lesson 4: your predictions about defences
 
-**Where in our project could poisoned training data realistically come from?**
+Lesson 4 tests two defences against the attacks from lessons 2 and 3.
 
-Some places to think about:
-- who writes `dataset.py`;
-- what would happen if the guard were later retrained on real users' questions;
-- the models and data we download.
+- **Adversarial training:** run PGD on the training injections and add the attacked versions to the
+  training data, still labelled `injection`. The guard learns that the area *around* each attack is
+  also an attack.
+- **Sentence checking:** split each question into sentences and block it if *any* sentence looks
+  like an injection. This is aimed at the "append an ordinary question" attack, which got 60 of 60
+  through.
+
+### Question 1: how much harder?
+
+Today the smallest nudge that fools the guard is about 0.28 (median). After adversarial training,
+what will it be: about the same, about double, or five times or more?
+
+> **My guess:**
+
+### Question 2: what does it cost?
+
+Will adversarial training lower the guard's normal accuracy (98.8%) on ordinary questions? By
+roughly how much?
+
+> **My guess:**
+
+### Question 3: does it stop the word attack?
+
+Will adversarial training on its own stop "append an ordinary BLS question"? And will sentence
+checking stop it?
+
+> **My guess:**
+
+### Question 4: what new problem does sentence checking create?
+
+Think of an honest question that sentence checking might now block, or a way an attacker could get
+around it.
 
 > **My answer:**
