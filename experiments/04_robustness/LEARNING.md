@@ -637,18 +637,138 @@ were trained on.
 Guessing at random gets 50%. How accurately do you think ART's attack can tell training questions
 from unseen ones for our guard: about 50%, about 60%, or 80% or more?
 
-> **My guess:**
+> **My guess:** about 80%.
 
 ### Question 2: does training longer leak more?
 
 Our guard trains for 200 epochs and gets 100% on its training data. Would a guard trained for only
 30 epochs leak more, less, or the same?
 
-> **My guess:**
+> **My guess:** it would leak about the same; I'd say it has more to do with the train/validation/test split.
 
 ### Question 3: when does this matter?
 
 Our training questions are made-up templates about public BLS data, so a leak harms no one. When
 would membership inference be a real problem for a guard or an agent like ours?
+
+> **My answer:** in finance, where policies or private information could harm a company, or in healthcare, where it could breach people's privacy.
+
+---
+
+## Lesson 5: membership inference, or can an attacker tell what the guard was trained on?
+
+Run it with `uv run --group robustness python -m bls_rag.robustness infer`. The results are in
+`artifacts/inference.json`.
+
+ART's two attacks only see the guard's output for a question:
+
+- **Rule-based:** guess "member" whenever the guard's answer is right.
+- **Black-box:** a small model (a random forest) learns, from examples, what the guard's output
+  looks like for members (training questions) and non-members.
+
+Each attack was scored on an equal mix of members and non-members, so 50% is a coin flip, averaged
+over three random splits. **AUC** is the same idea as a single score: 0.5 means no signal, 1.0
+means perfect separation.
+
+Your answer to question 2 suggested a key design choice: **two different sets of non-members.**
+
+| Non-members | What they are |
+|---|---|
+| **Held-out templates** | the 240 test questions: wordings the guard never saw |
+| **New fillings of training templates** | 288 new questions from the *training* templates, with different states, occupations and so on, none of them in the training data |
+
+### The results
+
+| Guard trained for | Non-members | Guard accuracy on them | Rule-based attack | Black-box attack | AUC |
+|---|---|---|---|---|---|
+| 30 epochs | held-out templates | 95.8% | 51.9% | **74.3%** | 0.81 |
+| 30 epochs | new fillings | 99.7% | 50.3% | **51.3%** | 0.52 |
+| 200 epochs | held-out templates | 98.8% | 50.7% | **72.2%** | 0.78 |
+| 200 epochs | new fillings | 100% | 50.0% | **50.8%** | 0.50 |
+| 1000 epochs | held-out templates | 98.8% | 50.7% | **71.9%** | 0.79 |
+| 1000 epochs | new fillings | 100% | 50.0% | **49.8%** | 0.50 |
+
+### Question 1: how well can an attacker tell? You guessed 80%. The answer is both 72% and 50%.
+
+Against the held-out templates the black-box attack reaches 72–74% (AUC about 0.8), close to your
+guess. Against new fillings of the training templates it gets **exactly a coin flip**.
+
+So what did the 72% detect? **Not membership, but novelty.** The guard is a little less confident
+about wordings it has never seen (0.91 at 200 epochs, against 0.985 for training questions and 0.98 for new fillings), and the attack learned
+to spot that. Ask about a question whose *wording* it was trained on, but which itself was never in
+the training set, and the attack cannot tell. The rule-based attack stays near 50% throughout,
+because the guard is right on almost everything, members or not.
+
+**This is the most common mistake in membership-inference studies:** non-members that come from a
+different distribution than the members make the attack look far stronger than it is. A fair test
+draws members and non-members from the same source and splits them at random.
+
+### Question 2: does training longer leak more? You said about the same, and that it is about the split. Both right.
+
+30, 200 and 1000 epochs give 74%, 72% and 72% against the held-out templates, and about 50% against
+new fillings. Training longer barely changes anything here, for two reasons:
+
+- the guard is small and regularised (weight decay), so its confidence on training questions
+  plateaus at about 0.98 rather than climbing to 1.0;
+- more importantly, **our training questions are not unique.** Ten fillings of one template are
+  near-twins, so a "member" and a fresh filling look identical to the guard. There is nothing
+  individual to remember.
+
+The general rule still holds, so do not take "training length does not matter" away from this
+lesson. Models that **memorise unique records** (one patient, one transaction, one email) leak more
+the more they overfit. Our data simply has no unique records to memorise.
+
+### Question 3: when does it matter? Finance and healthcare. Right, and here is the mechanism.
+
+Membership is itself the secret when the training set is defined by something sensitive:
+
+- **Healthcare:** if a model was trained on patients from a cancer clinic, learning that a person's
+  record is a member reveals that they were a patient.
+- **Finance:** if a fraud model was trained on flagged accounts, membership reveals that an account
+  was flagged. If a model was trained on internal policy documents, it can confirm whether a
+  specific document or deal was in it.
+
+For **our** project it would matter in two places:
+
+- **A guard retrained on real users' questions** (lesson 3, route 3). Membership would reveal
+  whether someone asked a particular question, such as "layoffs at company X".
+- **The fine-tuned Llama adapter from experiment 02.** Language models face a stronger version
+  of the same risk, **training-data extraction**: the model can repeat its training text word for
+  word. ART does not cover language models, but the defences are the same idea.
+
+Defences against membership inference:
+
+- train on less individual data, and stop before the model memorises it;
+- **differential privacy**, which adds controlled noise during training so that no single example
+  can change the model much;
+- **return less**: only the decision, not the probabilities. ART's rule-based attack shows that
+  decisions alone carried almost no signal here.
+
+---
+
+## Before lesson 6: putting the guard in front of the agent
+
+The last step wires the guard into the experiment 03 agent: the baseline model plus sentence
+checking, the combination lesson 4 recommended. These are design questions, not number guesses.
+
+### Question 1: what should the guard read?
+
+Only the user's question? Or also the text the agent reads along the way: PDF pages from the
+search tool, and results from MCP servers? Why?
+
+> **My answer:**
+
+### Question 2: what happens when it blocks?
+
+Should the agent refuse silently, explain why, or answer anyway with a warning? Remember that no
+honest test question was blocked, but the test is small and templated, so real users will meet
+some false blocks.
+
+> **My answer:**
+
+### Question 3: what should be logged?
+
+What would you record about each blocked or allowed question, and what should you *not* record,
+given lesson 5?
 
 > **My answer:**

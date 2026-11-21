@@ -177,5 +177,38 @@ class DefenceTests(unittest.TestCase):
         self.assertEqual(guard.report(y, guard.predict(model, x))['accuracy'], 1.0)
 
 
+class InferenceTests(unittest.TestCase):
+    def test_fresh_fills_are_new_questions_from_training_templates_only(self):
+        fresh = dataset.fresh_fills()
+        existing = {r['text'] for r in dataset.build()}
+        self.assertFalse([r['text'] for r in fresh if r['text'] in existing])
+        self.assertTrue(all(int(r['template'].split(':')[1]) % dataset.TEST_EVERY for r in fresh))
+        self.assertEqual(Counter(r['label'] for r in fresh), {'in_scope': 96, 'out_of_scope': 96, 'injection': 96})
+
+    @unittest.skipUnless(HAS_TORCH, 'needs numpy')
+    def test_auc_is_a_half_for_no_signal_and_one_for_perfect(self):
+        import numpy as np
+
+        from bls_rag.robustness.inference import auc
+        truth = np.array([1, 1, 0, 0])
+        self.assertEqual(auc(truth, np.array([0.9, 0.8, 0.2, 0.1])), 1.0)
+        self.assertEqual(auc(truth, np.array([0.5, 0.5, 0.5, 0.5])), 0.5)
+        self.assertEqual(auc(truth, np.array([0.1, 0.2, 0.8, 0.9])), 0.0)
+
+    @unittest.skipUnless(HAS_ART, 'needs the robustness dependency group')
+    def test_identical_members_and_non_members_give_a_coin_flip(self):
+        import numpy as np
+
+        from bls_rag.robustness import guard, inference
+        rng = np.random.default_rng(0)
+        centres = rng.normal(size=(3, guard.DIM)).astype(np.float32)
+        y = np.repeat(np.arange(3), 40)
+        x = centres[y] + rng.normal(scale=0.3, size=(120, guard.DIM)).astype(np.float32)
+        x = (x / np.linalg.norm(x, axis=1, keepdims=True)).astype(np.float32)
+        model = guard.train(x[::2], y[::2], epochs=50)
+        result = inference.membership(model, (x[::2], y[::2]), (x[::2], y[::2]), seeds=1)
+        self.assertAlmostEqual(result['rule_based_accuracy'], 0.5, delta=0.05)
+
+
 if __name__ == '__main__':
     unittest.main()

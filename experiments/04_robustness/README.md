@@ -64,6 +64,15 @@ and 0.5) and adds sentence-by-sentence checking. It then runs the lesson 2 attac
 guard, including a word attack that avoids sentence breaks. The results go to
 `artifacts/defences.json`. The run takes a few minutes on the CPU.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness infer
+```
+
+`infer` trains guards for 30, 200 and 1000 epochs and runs ART's rule-based and black-box
+membership-inference attacks. It compares two non-member sets: held-out templates, and new
+fillings of the training templates. The results go to `artifacts/inference.json`. The run takes
+about a minute.
+
 ## Status
 
 | Lesson | Topic | State |
@@ -73,5 +82,5 @@ guard, including a word attack that avoids sentence breaks. The results go to
 | 2 | Evasion: every attack fools the guard; one appended BLS question gets 60 of 60 injections through | done |
 | 3 | Poisoning: 4 poisoned questions (0.6%) open the backdoor half the time; activation clustering finds all 36 at 4.8% | done |
 | 4 | Defences: sentence checking stops the append attack (100% to 0%) at no accuracy cost; adversarial training makes the number attacks 1.3–1.7x harder but blocks 4–6% of honest questions | done |
-| 5 | Inference: membership inference against the guard | next |
-| 6 | Put the guard in front of the agent; write the reflection | planned |
+| 5 | Inference: ART's black-box attack reaches 72% against new wordings but exactly 50% against new fillings of training templates: it detects novelty, not membership | done |
+| 6 | Put the guard in front of the agent; write the reflection | next |

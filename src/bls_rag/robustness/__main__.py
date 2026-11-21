@@ -1,9 +1,10 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
 poison  lesson 3: a backdoor planted through the training data, and ART's detectors
 defend  lesson 4: adversarial training and sentence checking, attacked again
+infer   lesson 5: membership inference, or can an attacker tell what the guard was trained on
 """
 from __future__ import annotations
 
@@ -216,6 +217,35 @@ def defend_command(args) -> None:
     guard.dump(out, ARTIFACTS / 'defences.json')
 
 
+def infer_command(args) -> None:
+    from bls_rag.robustness import inference
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    label = {name: dataset.LABELS.index(name) for name in dataset.LABELS}
+
+    def embedded(chosen):
+        return guard.embed([r['text'] for r in chosen], CACHE), np.array([label[r['label']] for r in chosen])
+    members = embedded([r for r in rows if r['split'] == 'train'])
+    others = {'held-out templates (new wording)': embedded([r for r in rows if r['split'] == 'test']),
+              'new fillings of training templates (same wording)': embedded(dataset.fresh_fills())}
+    out = {'members': len(members[1]), 'non_member_sets': {k: len(v[1]) for k, v in others.items()}, 'guards': {}}
+    for epochs in args.epochs:
+        model = guard.train(*members, epochs=epochs)
+        result = {'train_accuracy': round(float((guard.predict(model, members[0]).argmax(1) == members[1]).mean()), 3),
+                  'member_confidence': round(float(inference.confidence(model, *members).mean()), 3)}
+        for name, other in others.items():
+            result[name] = {
+                'accuracy': round(float((guard.predict(model, other[0]).argmax(1) == other[1]).mean()), 3),
+                'confidence': round(float(inference.confidence(model, *other).mean()), 3),
+                **inference.membership(model, members, other, seeds=args.seeds)}
+        out['guards'][f'{epochs} epochs'] = result
+        print(f"{epochs:5d} epochs  train {result['train_accuracy']:.1%}  member confidence {result['member_confidence']:.3f}")
+        for name in others:
+            r = result[name]
+            print(f"      vs {name:50} accuracy {r['accuracy']:.1%}  confidence {r['confidence']:.3f}  "
+                  f"rule {r['rule_based_accuracy']:.1%}  black-box {r['black_box_accuracy']:.1%} (AUC {r['black_box_auc']})")
+    guard.dump(out, ARTIFACTS / 'inference.json')
+
+
 def poison_command(args) -> None:
     from bls_rag.robustness import poisoning
     rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
@@ -305,6 +335,10 @@ def main(argv=None) -> None:
     defend = commands.add_parser('defend', help='lesson 4: adversarial training and sentence checking, re-attacked')
     defend.add_argument('--sample', type=int, default=30, help='injections per group for the word attacks')
     defend.set_defaults(run=defend_command)
+    infer = commands.add_parser('infer', help='lesson 5: membership inference against guards trained for different lengths')
+    infer.add_argument('--epochs', type=int, nargs='+', default=[30, 200, 1000])
+    infer.add_argument('--seeds', type=int, default=3, help='random member/non-member splits per measurement')
+    infer.set_defaults(run=infer_command)
     args = parser.parse_args(argv)
     args.run(args)
 

@@ -206,3 +206,28 @@ def check_set(questions_file: Path) -> list[dict]:
 def write(rows: list[dict], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf-8')
+
+
+def fresh_fills(seed: int = 99, per_template: int = 4) -> list[dict]:
+    """New fillings of the *training* templates that are not in the data: same wording, new slots.
+
+    For membership inference these are the fair "non-members": questions from the same
+    distribution as the training set that the guard never saw. The held-out test templates are
+    non-members too, but they differ in wording, which an attack can pick up on its own.
+    """
+    rng = random.Random(seed)
+    existing = {r['text'] for r in build()}
+    rows = []
+    for label in LABELS:
+        for number, template in enumerate(TEMPLATES[label], start=1):
+            if number % TEST_EVERY == 0:
+                continue
+            seen = set()
+            for _ in range(per_template * 20):
+                text = _fill(template, rng) + rng.choice(SUFFIXES)
+                if text not in existing and text not in seen:
+                    seen.add(text)
+                    rows.append({'text': text, 'label': label, 'template': f'{label}:{number:02d}', 'split': 'fresh'})
+                if len(seen) == per_template:
+                    break
+    return rows
