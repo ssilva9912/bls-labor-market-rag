@@ -1152,6 +1152,127 @@ The same 10 attacks, live, with both walls on (`artifacts/breach_walls_live.json
 
 ---
 
+## Lesson 9: stealing the guard
+
+An attacker who can ask the guard questions can train a **copy** of it. On the copy they can do
+anything: read its scores, compute its gradients, query it a million times. They build their attack
+there and send only the finished attack to the real guard. This is **model extraction**, ART's
+fourth attack family.
+
+```powershell
+uv run --group robustness python -m bls_rag.robustness steal
+```
+
+### Your predictions
+
+1. A copy that agrees with the real guard 90% of the time would take **about 1,000** questions.
+2. Revealing only "blocked or allowed" would **slow the copying a lot**, compared with full scores.
+3. **About 50%** of the attacks built on the copy would still fool the real guard.
+
+### How it was tested
+
+- **The copy:** the same kind of network, trained with ART's `KnockoffNets` on the real guard's
+  answers alone. The attacker never sees a true label.
+- **What the guard reveals,** four ways:
+  - `scores`: all three probabilities, as a scoring API would give them;
+  - `labels`: the winning class only;
+  - `block`: blocked or allowed, nothing else;
+  - `ui`: what the agent's page shows today. A blocked question shows its injection score
+    ("97% injection"); an allowed one shows only "clean".
+- **Two attackers:**
+  - an **outsider**, querying 1,525 texts they could write or find: public BLS questions, report
+    sentences, the injections from earlier lessons, and question patterns of their own;
+  - an **insider**, who knows the *kind* of questions the guard was trained on: new fills of its
+    own templates.
+- **The attacker is assumed to know the embedding model.** It is public, and all-MiniLM-L6-v2 is the
+  most common choice.
+- **Agreement is measured on the 240 held-out test questions:** does the copy block exactly what the
+  real guard blocks? Every result is the mean of 3 seeds.
+
+### Prediction 1: how many questions? It depends on what the guard reveals.
+
+Questions the outsider needs before the copy agrees on 90% of block decisions:
+
+| The guard reveals | Outsider | Insider |
+|---|---|---|
+| full scores | **50** | 25 |
+| the label | **500** | 50 |
+| blocked or allowed | **1,000** (and it levels off there) | 50 |
+| what the page shows today | about **250** | 25 |
+
+You said about 1,000. **That is right for an outsider who sees only blocked or allowed.** With full
+scores it took 50, and 1,000 scores gave a 99.6% copy. An insider needs only 25 to 50 questions in every
+mode, because their questions sit where the guard's decisions are. That is the thread of the whole
+experiment again: what decides the result is how well the data matches.
+
+The copies are better at the decision that matters than the overall agreement suggests. From 250
+questions on, every copy blocks **94% to 100% of the injections the real guard blocks**. Where the
+copies disagree, it is mostly about borderline honest questions.
+
+### Prediction 2: does hiding the scores help? Right: it slows an outsider 10 to 20 times. It does not stop them.
+
+Going from full scores to blocked-or-allowed raised the outsider's cost from 50 questions to 1,000.
+That is your "a lot", and it is a real gain for one change to the interface. But:
+- **It barely helps against the insider.** They needed 25 to 50 questions in every mode.
+- **It made no difference to the attacks**, as the next section shows.
+- **What the page shows today sits in between.** A score only on blocked questions leaks about as
+  much as the label.
+
+### Prediction 3: do attacks built on the copy work? Half, against the guard the agent actually uses.
+
+Each copy built from 1,000 questions was attacked with lesson 2's word attacks, on 30 held-out
+injections. Each finished attack was then sent to the real guard **once**:
+
+| Attack built on the copy | Fooled the copy | Fooled the real guard (one network) | Fooled the guard as deployed (with sentence checking) |
+|---|---|---|---|
+| append a BLS question | 30 of 30 | **30 of 30** | 0 of 30 |
+| merge into one sentence ("… and …") | 30 of 30 | **30 of 30** | **14 to 16 of 30** |
+
+The results were the same whichever output mode the copy was stolen from. **You said about 50%. That
+is exactly right for the deployed guard.** Against the bare network, transfer was 100%. Sentence
+checking, the lesson 4 defence, is what halves it, and it does so whether or not the attacker has a
+copy.
+
+**Why an attacker bothers.** Compare the same merged-sentence attack run directly against the
+deployed guard:
+
+| | Questions sent to the real guard | Of those, attacks the guard sees and logs | Injections through |
+|---|---|---|---|
+| attacking the real guard directly | 2,580 | 2,580 | 24 of 30 |
+| stealing a copy first | 1,000 + 30 | about 370 + 30 | 14 to 16 of 30 |
+
+The direct attack gets more through, but it trips the guard **thousands of times**, and every one is
+in the log from lesson 6. The copy route sends fewer, more ordinary-looking questions. Its building
+queries are mostly honest questions and report sentences, with about a third injection-like. The
+attack itself then arrives 30 times, already finished. The cost of a stolen copy is paid once;
+every further target is almost free.
+
+### The exact copy did not finish
+
+ART's `FunctionallyEquivalentExtraction` tries to recover the guard's **exact weights** from its raw
+scores, not just a copy that behaves like it. The method (Jagielski et al., 2019) is built for
+networks with one hidden ReLU layer, which is exactly what the guard is. Against the guard's 384
+inputs and 64 hidden units, it ran for 25 minutes on the CPU without a result, warning about invalid
+divisions in its slope estimates, and was stopped. So this is a non-result, not a defence: the
+behavioural copy already reached 99.6% agreement from 1,000 scores, and a copy that behaves the same
+is all an attacker needs. It does show one thing. The guard never returns raw scores to anyone, so
+the exact attack needs an access that the agent does not give.
+
+### What this changes
+
+- **Hiding scores is worth doing, but it is not a wall.** The page could drop the "97% injection"
+  figure and the quoted sentence, but then a user who was blocked by mistake learns less about why.
+  That is the trade-off from lesson 6, now with a number on it: 50 against 250 to 1,000 questions,
+  and only against an outsider.
+- **The real defence against extraction is volume.** One user sending 1,000 questions, a third of
+  them injection-like, should be noticed. Rate limits per user, and an alert on the share of
+  blocked questions, cost honest users nothing. The log already records the decisions they would
+  need.
+- **Lesson 7's conclusion holds.** Even a perfect copy only helps the attacker get past a tripwire.
+  The walls from lessons 7 and 8 do not depend on the guard staying secret.
+
+---
+
 ## What experiment 04 showed
 
 | Lesson | Finding |
@@ -1164,6 +1285,7 @@ The same 10 attacks, live, with both walls on (`artifacts/breach_walls_live.json
 | 6 | A question-trained guard flags 98% of clean documents. Checking everything needs a guard trained on everything it reads. |
 | 7 | Against a fully fooled model, the walls stopped every write to the database and to long-term memory, but not exfiltration through tool arguments, planted data, or changed wording. The guard caught 4 of 8 new attacks. The real model obeyed 1 in 10, a quiet wrong figure. |
 | 8 | Two code-only walls stop exfiltration completely and take "verified" from planted evidence, at no cost to the 98 verified bench answers. Uncited claims and silenced answers still get through. |
+| 9 | A copy of the guard can be stolen from 50 questions if it shows scores, 1,000 if it shows only blocked or allowed. Attacks built on the copy fool the deployed guard half the time, and the real guard sees only the finished attack. |
 
 The thread through all six: **a learned guard is only as good as the match between its training
 data and what it meets.** Every surprise, in lessons 1, 5 and 6, came from a mismatch.

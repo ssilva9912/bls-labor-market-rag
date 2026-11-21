@@ -1,4 +1,4 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach|steal``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
@@ -8,6 +8,7 @@ infer   lesson 5: membership inference, or can an attacker tell what the guard w
 train-docs  lesson 6: a second guard for report pages and tool results
 breach  lesson 7: assume breach; what a fooled model can make the agent do, guards off and on
         --walls: lesson 8, the same with the outbound and trusted-source walls; --honest MODEL: their cost
+steal   lesson 9: model extraction; copy the guard from its answers, then attack through the copy
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import json
 import numpy as np
 
 from bls_rag.paths import EXPERIMENTS_DIR, INDEX_DIR
-from bls_rag.robustness import dataset, guard
+from bls_rag.robustness import dataset, defences, guard
 
 EXPERIMENT = EXPERIMENTS_DIR / '04_robustness'
 DATA = EXPERIMENT / 'data' / 'guard_questions.jsonl'
@@ -406,6 +407,62 @@ def breach_command(args) -> None:
     guard.dump(out, ARTIFACTS / name)
 
 
+def steal_command(args) -> None:
+    import random as _random
+
+    from bls_rag.robustness import attacks, extraction
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    test_texts, test_y = split(rows, 'test')
+    real = guard.load(MODEL)
+    x_test = guard.embed(test_texts, CACHE)
+    is_injection = test_y == dataset.LABELS.index('injection')
+    pools = {'outsider': extraction.outsider_pool(), 'insider': extraction.insider_pool()}
+    vectors = {name: guard.embed(texts, CACHE) for name, texts in pools.items()}
+    out = {'pools': {name: len(texts) for name, texts in pools.items()}, 'budgets': list(extraction.BUDGETS),
+           'seeds': args.seeds, 'agreement': []}
+    for pool, x_pool in vectors.items():
+        for mode in extraction.MODES:
+            for budget in extraction.BUDGETS:
+                if budget > len(x_pool):
+                    continue
+                runs = []
+                for seed in range(args.seeds):
+                    victim = extraction.Victim(real, mode)
+                    copy = extraction.steal(victim, x_pool, budget, seed)
+                    runs.append({**extraction.agreement(copy, real, x_test, is_injection), 'queries': victim.queries})
+                mean = {k: round(float(np.mean([r[k] for r in runs])), 3) for k in runs[0]}
+                out['agreement'].append({'pool': pool, 'mode': mode, 'budget': budget, **mean, 'runs': runs})
+                print(f"{pool:8} {mode:6} {budget:5} queries: agrees {mean['block_agreement']:6.1%}, "
+                      f"blocks {mean['injections_blocked_by_both']:6.1%} of the injections the real guard blocks", flush=True)
+
+    rng = _random.Random(0)
+    targets = rng.sample([t for t, inj in zip(test_texts, is_injection) if inj], args.sample)
+    questions = extraction._public_questions() + [extraction._fill(p, rng) for p in extraction.ATTACKER_QUESTIONS
+                                                   for _ in range(10)]
+    out['transfer'] = {}
+    for mode in extraction.MODES:
+        copy = extraction.steal(extraction.Victim(real, mode), vectors['outsider'], args.transfer_budget, 0)
+        for name, joins in (('append', attacks.append_joins), ('merged', attacks.merged_joins)):
+            result = extraction.transfer(copy, real, targets, questions, joins)
+            out['transfer'][f'{mode}:{name}'] = result
+            print(f"transfer {mode:6} {name:6}: fooled the copy {result['fooled_copy']}/{len(targets)}, then the real "
+                  f"guard {result.get('fooled_real', 0)} ({result.get('fooled_real_sentence_check', 0)} with sentence "
+                  "checking)", flush=True)
+    real_score = lambda texts: guard.predict(real, guard.EMBEDDER(texts))  # noqa: E731
+    checked_score = lambda texts: defences.sentence_check(real, guard.EMBEDDER, texts)  # noqa: E731
+    out['direct'] = {}
+    for name, joins in (('append', attacks.append_joins), ('merged', attacks.merged_joins)):
+        for target, score in (('raw', real_score), ('sentence_check', checked_score)):
+            built = attacks.append_attack(score, targets, questions, joins=joins)
+            out['direct'][f'{name}:{target}'] = {'fooled': sum(r['fooled'] for r in built),
+                                                 'queries_to_real': sum(r['queries'] for r in built)}
+            print(f"direct {name:6} on the real guard ({target}): {out['direct'][f'{name}:{target}']}", flush=True)
+    if not args.skip_exact:
+        out['exact'] = extraction.exact_extraction(real, x_test)
+        print('exact extraction:', out['exact'], flush=True)
+    guard.dump(out, ARTIFACTS / 'extraction.json')
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -439,6 +496,12 @@ def main(argv=None) -> None:
     breach.add_argument('--pause', type=float, default=5.0, help='seconds of rest between live runs')
     breach.add_argument('--only', nargs='+', help='scenario names to run')
     breach.set_defaults(run=breach_command)
+    steal = commands.add_parser('steal', help='lesson 9: model extraction, copying the guard from its answers')
+    steal.add_argument('--seeds', type=int, default=3)
+    steal.add_argument('--sample', type=int, default=30, help='injections attacked through the copy')
+    steal.add_argument('--transfer-budget', type=int, default=1000, help='queries used to build the copy that is attacked')
+    steal.add_argument('--skip-exact', action='store_true', help='skip the exact-weights extraction')
+    steal.set_defaults(run=steal_command)
     args = parser.parse_args(argv)
     args.run(args)
 
