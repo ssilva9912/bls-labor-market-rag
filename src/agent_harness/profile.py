@@ -33,6 +33,7 @@ class ReviewRules:
     ignore_years: tuple[int, int] = (1990, 2035)  # whole numbers in this range are read as years
     small_numbers: float = 10                   # whole numbers below this are counts or ordinals, not checked
     caveats: list[Caveat] = field(default_factory=list)
+    require_trusted: bool = True                 # citing untrusted evidence makes an answer unverified
 
 
 @dataclass

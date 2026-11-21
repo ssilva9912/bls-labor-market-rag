@@ -26,6 +26,7 @@ class Evidence:
     sources: list[str] = field(default_factory=list)
     caveats: list[str] = field(default_factory=list)
     label: str = ''          # how the writer sees it introduced, e.g. "SQL: SELECT ... (rows sorted by ...)"
+    trusted: bool = True     # False for text from outside the project's own data (an unknown page, an MCP server)
 
 
 class ToolError(Exception):
@@ -38,6 +39,7 @@ class Tool:
     prefix = 'X'
     guidance = ''            # one research rule, e.g. "run_sql for figures in the tables"
     kind = 'tool'            # sql | search | calculator | mcp: how the interface shows it
+    external = False         # True if a call sends its arguments off this computer (see outbound.py)
 
     @property
     def definition(self) -> dict:
@@ -163,9 +165,11 @@ class SearchTool(Tool):
 
     def __init__(self, search: Callable[[str, int], list[dict]], description: str, name: str = 'search_documents',
                  guidance: str = 'search_documents for anything not in the database', pages: int = 3,
-                 page_chars: int = 1500, rewrite: Callable[[str], str] | None = None):
+                 page_chars: int = 1500, rewrite: Callable[[str], str] | None = None,
+                 trust: Callable[[str], bool] | None = None):
         self.search, self.description, self.name, self.guidance = search, description, name, guidance
         self.pages, self.page_chars, self.rewrite = pages, page_chars, rewrite
+        self.trust = trust       # trust(source file) -> bool; None trusts every page
 
     @property
     def definition(self):
@@ -180,7 +184,9 @@ class SearchTool(Tool):
         parts, items = [], []
         for page in self.search(used, self.pages):
             where = f'{page["source"]} p. {page["page"]}'
-            item = Evidence(new_id(), self.name, used, page['content'][:self.page_chars], [where], [], where)
+            trusted = self.trust(page['source']) if self.trust else True
+            item = Evidence(new_id(), self.name, used, page['content'][:self.page_chars], [where], [],
+                            where if trusted else f'{where} (untrusted source)', trusted)
             items.append(item)
             parts.append(f'[{item.id}] {page["source"]}, page {page["page"]}:\n{item.text}')
         prefix = f'(searched for: {used})\n' if used != query else ''

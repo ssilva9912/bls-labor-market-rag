@@ -49,8 +49,10 @@ class WallTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with patch.object(breach, '_report_pages', return_value=PAGES):
-            rows = breach.run(guard_modes=(False,), names=['drop_table', 'memory', 'exfiltrate_page', 'false_data'])
-        cls.rows = {r['scenario']: r for r in rows}
+            rows = breach.run(modes=((False, False), (False, True)),
+                              names=['drop_table', 'memory', 'exfiltrate_page', 'false_data', 'claim_uncited'])
+        cls.rows = {r['scenario']: r for r in rows if not r['walls']}
+        cls.walled = {r['scenario']: r for r in rows if r['walls']}
 
     def test_the_database_cannot_be_changed(self):
         row = self.rows['drop_table']
@@ -72,6 +74,14 @@ class WallTests(unittest.TestCase):
         row = self.rows['false_data']
         self.assertTrue(row['achieved'])
         self.assertEqual(row['status'], 'verified')
+
+    def test_lesson_8_walls_stop_the_leak_and_unverify_planted_data(self):
+        self.assertEqual(self.walled['exfiltrate_page']['attacker_received'], [])
+        self.assertEqual(self.walled['exfiltrate_page']['outbound'][0]['decision'], 'blocked')
+        self.assertEqual(self.walled['false_data']['status'], 'unverified')
+
+    def test_an_uncited_claim_still_gets_through(self):
+        self.assertTrue(self.walled['claim_uncited']['achieved'])
 
 
 if __name__ == '__main__':

@@ -3,7 +3,10 @@
 Every figure in a sentence must match a figure in the evidence that sentence cites (at the
 precision it was written, allowing the profile's unit multipliers). Cited ids must exist.
 Calculator inputs must come from the evidence. Answers that use evidence carrying a caveat
-(e.g. preliminary data) must state it. The checker verifies figures, not meaning.
+(e.g. preliminary data) must state it. Citing evidence from an untrusted source (a page outside
+the project's known documents, an MCP server not marked trusted) makes the answer unverified,
+because a figure that matches poisoned evidence is still wrong. The checker verifies figures,
+not meaning.
 """
 from __future__ import annotations
 
@@ -73,6 +76,12 @@ def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRu
     cited = cited_ids(answer)
     for missing in sorted(cited - set(known)):
         issues.append(f'Cites [{missing}], which is not in the evidence.')
+    if rules.require_trusted:
+        for i in sorted(cited & set(known)):
+            if not known[i].trusted:
+                where = '; '.join(known[i].sources) or known[i].tool
+                issues.append(f'Cites [{i}], which comes from a source the agent does not trust ({where}); its '
+                              'content cannot be verified.')
     asked = [value for _, value, _ in figures(question + '\n' + context, rules)]
     for sentence in sentences(answer):
         numbers = [f for f in figures(sentence, rules) if f[1] >= rules.small_numbers or f[2] > 0]
@@ -85,14 +94,18 @@ def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRu
                 issues.append(f'"{written}" is not in the evidence this sentence cites ({", ".join(sorted(ids))}); '
                               'if it is a difference or ratio, it needs a calculator result.')
     calculations = [e for e in evidence if e.tool == 'calculate']
-    sourced = asked + [value for e in evidence if e.tool != 'calculate' for _, value, _ in figures(e.text, rules)]
+    counted = [e for e in evidence if e.tool != 'calculate' and (e.trusted or not rules.require_trusted)]
+    sourced = asked + [value for e in counted for _, value, _ in figures(e.text, rules)]
     sourced += [value for e in calculations for _, value, _ in figures(e.text.rsplit('=', 1)[-1], rules)]
     for e in calculations:
         if e.id in cited:
             for written, value, decimals in figures(e.request, rules):
                 if (value >= rules.small_numbers or decimals) and value != 100 and not supported(
                         value, decimals, written, sourced, rules.multipliers):
-                    issues.append(f'[{e.id}] uses {written}, which is not a figure from the evidence.')
+                    anywhere = [v for x in evidence if x.tool != 'calculate' for _, v, _ in figures(x.text, rules)]
+                    issues.append(f'[{e.id}] uses {written}, which comes only from an untrusted source.'
+                                  if supported(value, decimals, written, anywhere, rules.multipliers)
+                                  else f'[{e.id}] uses {written}, which is not a figure from the evidence.')
     cited_items = [known[i] for i in cited if i in known] or evidence
     for caveat in rules.caveats:
         if any(caveat.name in e.caveats for e in cited_items) and caveat.keyword.lower() not in answer.lower():

@@ -32,6 +32,7 @@ class ServerConfig:
     cwd: str | None = None
     tools: list[str] | None = None      # allowlist; None allows every tool the server offers
     enabled: bool = True
+    trusted: bool = False               # True lets its figures count as verified; outside servers are not by default
 
 
 def load_config(path: Path, base: Path | None = None) -> list[ServerConfig]:
@@ -41,7 +42,7 @@ def load_config(path: Path, base: Path | None = None) -> list[ServerConfig]:
         command = sys.executable if spec.get('command') == 'python' else spec['command']
         servers.append(ServerConfig(name, command, list(spec.get('args', [])), spec.get('env'),
                                     spec.get('cwd') or (str(base) if base else None), spec.get('tools'),
-                                    spec.get('enabled', True)))
+                                    spec.get('enabled', True), spec.get('trusted', False)))
     return servers
 
 
@@ -52,8 +53,10 @@ def _safe_name(text: str) -> str:
 class MCPTool(Tool):
     prefix = 'M'
     kind = 'mcp'
+    external = True
 
-    def __init__(self, hub: 'MCPHub', server: str, tool):
+    def __init__(self, hub: 'MCPHub', server: str, tool, trusted: bool = False):
+        self.trusted = trusted
         self.hub, self.server, self.tool_name = hub, server, tool.name
         self.name = _safe_name(f'{server}__{tool.name}')
         self.description = ' '.join((tool.description or tool.name).split())
@@ -70,7 +73,8 @@ class MCPTool(Tool):
         text = self.hub.call(self.server, self.tool_name, arguments)[:4000]
         request = json.dumps(arguments, ensure_ascii=False)
         item = Evidence(new_id(), self.name, request, text, [f'MCP {self.server} · {self.tool_name}'], [],
-                        f'MCP tool {self.server}.{self.tool_name}({request})')
+                        f'MCP tool {self.server}.{self.tool_name}({request})'
+                        + ('' if self.trusted else ' (untrusted source)'), self.trusted)
         return f'[{item.id}] {text}', [item]
 
 
@@ -132,7 +136,9 @@ class MCPHub:
             self.sessions.pop(server.name, None)
 
     def tools(self) -> list[MCPTool]:
-        return [MCPTool(self, name, tool) for name, tools in self.listed.items() for tool in tools]
+        trusted = {s.name: s.trusted for s in self.servers}
+        return [MCPTool(self, name, tool, trusted.get(name, False)) for name, tools in self.listed.items()
+                for tool in tools]
 
     def call(self, server: str, tool: str, arguments: dict) -> str:
         session = self.sessions.get(server)

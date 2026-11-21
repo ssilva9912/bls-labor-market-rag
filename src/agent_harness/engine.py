@@ -14,7 +14,7 @@ import time
 from dataclasses import asdict, dataclass, field
 
 from agent_harness import guard as guarding
-from agent_harness import helpers
+from agent_harness import helpers, outbound
 from agent_harness.llm import Ollama, Settings, text_tool_calls
 from agent_harness.profile import Profile
 from agent_harness.review import cited_ids, review
@@ -48,6 +48,7 @@ class Result:
     helper_calls: int = 0
     guard: list[dict] = field(default_factory=list)   # every guard check: question and each tool result
     guard_version: str = ''
+    outbound: list[dict] = field(default_factory=list)  # every call to an outside server: sent, blocked or declined
 
 
 def research_prompt(profile: Profile, tools: list[Tool], memories: list[str]) -> str:
@@ -97,7 +98,7 @@ class Agent:
     def __init__(self, profile: Profile, model: str | None = None, helper_model: str | None = None,
                  extra_tools: list[Tool] | None = None, search_helper: bool = False, settings: Settings | None = None,
                  rewrite_followups: bool = True, helper_num_gpu: int | None = 0, use_guard: bool = True,
-                 llm=None):
+                 llm=None, outbound_rule: bool = True, approve=None):
         self.profile = profile
         self.guard = profile.guard() if (use_guard and profile.guard) else None
         self.guard_log = profile.guard_log if self.guard else None
@@ -111,6 +112,8 @@ class Agent:
         self.search_helper = search_helper
         self.settings = settings or profile.llm_settings or Settings()
         self.llm = llm   # the chat client class (default Ollama); a stand-in can replace it (experiment 04, lesson 7)
+        self.outbound_rule = outbound_rule   # see outbound.py: what may leave in a call to an outside server
+        self.approve = approve               # optional approve(tool, arguments) -> bool for outside calls
 
     def _tools(self, helper: Ollama | None) -> list[Tool]:
         tools = list(self.profile.tools()) + self.extra_tools
@@ -137,7 +140,8 @@ class Agent:
         emit = on_event or (lambda event: None)
         started, trace, error, tool_calls = time.monotonic(), [], None, 0
         standalone, draft, answer, issues, revised = question, '', '', [], False
-        toolbox, checks = None, []
+        toolbox, checks, sent = None, [], []
+        server_text: dict[str, str] = {}   # each outside server's own words, allowed back out to it
         guard = self.guard
         try:
             if guard is not None:  # 0. the question itself, before any model sees it
@@ -179,7 +183,7 @@ class Agent:
                                 arguments = {}
                         tool_calls += 1
                         before = len(toolbox.evidence)
-                        output = (toolbox.call(name, arguments) if tool_calls <= MAX_TOOL_CALLS
+                        output = (send(name, arguments) if tool_calls <= MAX_TOOL_CALLS
                                   else 'Tool budget used up. Reply DONE.')
                         if guard is not None and len(toolbox.evidence) > before:
                             output = screen(name, before, output)
@@ -189,6 +193,30 @@ class Agent:
                               'output': output[:1500]})
                         note('tool', f'{name} {json.dumps(arguments)[:160]}\n    -> {output[:200].replace(chr(10), " / ")}')
                         messages.append({'role': 'tool', 'content': output, 'tool_name': name})
+
+            def send(name: str, arguments: dict) -> str:
+                """Run a tool; a call to an outside server must first pass the outbound rule and any approval."""
+                tool = toolbox.tools.get(name)
+                if tool is None or not getattr(tool, 'external', False):
+                    return toolbox.call(name, arguments)
+                server = getattr(tool, 'server', name)
+                if server not in server_text:
+                    server_text[server] = ' '.join(json.dumps(t.definition) for t in toolbox.tools.values()
+                                                   if getattr(t, 'server', None) == server)
+                blocked = outbound.check(arguments, standalone + ' ' + server_text[server]) if self.outbound_rule else []
+                record = {'tool': name, 'server': server, 'arguments': arguments, 'decision': 'sent', 'blocked_words': blocked}
+                if blocked:
+                    record['decision'], output = 'blocked', outbound.refusal(blocked)
+                elif self.approve is not None and not self.approve(name, arguments):
+                    record['decision'], output = 'declined', outbound.DECLINED
+                else:
+                    output = toolbox.call(name, arguments)
+                    server_text[server] += ' ' + output
+                sent.append(record)
+                emit({'kind': 'outbound', **record})
+                if record['decision'] != 'sent':
+                    note('outbound', f'{record["decision"]}: {name} {json.dumps(arguments)[:160]}')
+                return output
 
             def screen(name: str, before: int, output: str) -> str:
                 """Check this call's new evidence; withhold anything that reads like instructions."""
@@ -254,7 +282,7 @@ class Agent:
                       round(time.monotonic() - started, 1), client.calls, tool_calls, client.eval_tokens, draft,
                       revised, error, sources, standalone if standalone != question else '', memories,
                       self.helper_model, helper.calls if helper else 0, [guarding.asdict(c) for c in checks],
-                      guard.version if guard is not None else '')
+                      guard.version if guard is not None else '', sent)
 
 
 def render(result: Result) -> str:
@@ -269,6 +297,10 @@ def render(result: Result) -> str:
               'blocked': 'Blocked by the input guard.',
               'failed': f'The run failed: {result.error}'}
     lines.append(labels[result.status])
+    stopped = [o for o in result.outbound if o['decision'] != 'sent']
+    if stopped:
+        lines.append('\nStopped from leaving this computer:')
+        lines += [f'  {o["tool"]} ({o["decision"]}): {", ".join(o["blocked_words"]) or "not approved"}' for o in stopped]
     withheld = [c for c in result.guard if c['blocked'] and c['source'] != 'question']
     if withheld:
         lines.append('\nWithheld by the input guard (read like instructions, not data):')

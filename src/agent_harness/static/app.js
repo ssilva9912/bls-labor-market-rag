@@ -429,6 +429,18 @@ function fillAssistant(row, bubble, result, created) {
     }
     bubble.append(box);
   }
+  const stopped = (result.outbound || []).filter(o => o.decision !== 'sent');
+  if (stopped.length) {
+    const box = el('div', 'withheld');
+    box.append(el('div', 'withheld-title', `Stopped from leaving this computer (${stopped.length})`));
+    for (const o of stopped) {
+      const line = el('div', 'withheld-item');
+      line.append(el('strong', '', o.tool), o.decision === 'blocked'
+        ? ` · words not in your question: ${o.blocked_words.join(', ')}` : ' · not approved');
+      box.append(line);
+    }
+    bubble.append(box);
+  }
   if ((result.memories || []).length && result.status !== 'memory') {
     const chips = el('div', 'memory-chips');
     for (const m of result.memories) chips.append(el('span', 'memory-chip', `memory: ${m}`));
@@ -499,6 +511,8 @@ async function ask(question) {
         else if (e.kind === 'guard') live.append(el('div', 'step guard' + (e.blocked ? ' error' : ''),
           e.blocked ? (e.source === 'question' ? `Guard: question blocked (${Math.round(e.injection * 100)}% injection)` : `Guard: withheld ${e.where} (${Math.round(e.injection * 100)}% injection)`)
                     : `Guard: ${e.source === 'question' ? 'question' : e.where} clean`));
+        else if (e.kind === 'outbound' && e.decision !== 'sent') live.append(el('div', 'step guard error',
+          `Outbound: ${e.tool} ${e.decision}${e.blocked_words.length ? ` (${e.blocked_words.join(', ')})` : ''}`));
         else if (e.kind === 'draft') live.append(el('div', 'step', `${e.revision ? 'Revised answer' : 'Draft'}: ${e.text}`));
         else if (e.kind === 'review') live.append(el('div', 'step ' + (e.issues.length ? 'error' : ''), e.issues.length ? `Checker: ${e.issues.length} problem(s)` : 'Checker passed'));
       }

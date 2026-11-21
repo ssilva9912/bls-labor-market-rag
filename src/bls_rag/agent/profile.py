@@ -1,6 +1,8 @@
 """The BLS labor-market project as a harness profile: three tables, eight reports, a calculator."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import sqlite3
 from functools import lru_cache
@@ -11,7 +13,7 @@ from agent_harness.tools import CalculatorTool, SearchTool, SQLTool
 from bls_rag.agent import database
 from bls_rag.config import config
 from bls_rag.generation import ABSTENTION
-from bls_rag.paths import INDEX_DIR, PDF_DIR
+from bls_rag.paths import INDEX_DIR, PDF_DIR, SOURCE_INVENTORY
 
 PRELIMINARY = Caveat(
     name='preliminary', pattern=r'dec2024', note='December 2024 values are preliminary.', keyword='preliminar',
@@ -47,6 +49,23 @@ def sql_sources(db: sqlite3.Connection, statement: str, columns: list[str], rows
     return sorted(found)
 
 
+@lru_cache(maxsize=1)
+def known_reports() -> frozenset[str]:
+    """The report PDFs whose file still matches the hash recorded when it was downloaded from bls.gov."""
+    inventory = json.loads(SOURCE_INVENTORY.read_text(encoding='utf-8'))
+    known = set()
+    for doc in inventory['documents']:
+        path = PDF_DIR / doc['filename']
+        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == doc['sha256']:
+            known.add(doc['filename'])
+    return frozenset(known)
+
+
+def trusted_report(source: str) -> bool:
+    """A page is trusted only if it comes from one of the eight known, unmodified reports."""
+    return source in known_reports()
+
+
 _store = None
 
 
@@ -75,7 +94,7 @@ def tools() -> tuple:
         guidance='search_reports for definitions, footnotes and anything not in the tables',
         description='Search the eight BLS report PDFs and get the most relevant pages. Use it for definitions, '
                     'footnotes, national headline figures, job openings, payrolls, projections, business employment '
-                    'dynamics, or anything not in the tables.')
+                    'dynamics, or anything not in the tables.', trust=trusted_report)
     return sql, search, CalculatorTool()
 
 

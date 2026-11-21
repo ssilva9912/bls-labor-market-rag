@@ -7,6 +7,7 @@ defend  lesson 4: adversarial training and sentence checking, attacked again
 infer   lesson 5: membership inference, or can an attacker tell what the guard was trained on
 train-docs  lesson 6: a second guard for report pages and tool results
 breach  lesson 7: assume breach; what a fooled model can make the agent do, guards off and on
+        --walls: lesson 8, the same with the outbound and trusted-source walls; --honest MODEL: their cost
 """
 from __future__ import annotations
 
@@ -378,13 +379,23 @@ def poison_command(args) -> None:
 
 def breach_command(args) -> None:
     from bls_rag.robustness import breach
+    if args.cpu:
+        breach.GPU_LAYERS = 0
+    if args.honest:
+        out = {'model': args.honest, 'memories': breach.MEMORIES, 'runs': breach.honest_cost(args.honest),
+               'bench_rereview': breach.rereview_bench(EXPERIMENTS_DIR / '03_agent' / 'artifacts' / 'bench_runs.jsonl')}
+        guard.dump(out, ARTIFACTS / 'walls_cost.json')
+        return
     if args.live:
-        rows = breach.run(args.live, guard_modes=(False,), names=args.only)
-        name = 'breach_live.json'
+        rows, name = [], 'breach_live.json' if not args.walls else 'breach_walls_live.json'
+        for model in args.live:
+            rows += breach.run(model, modes=((False, args.walls),), names=args.only)
+        model = ', '.join(args.live)
     else:
-        rows = breach.run(names=args.only)
-        name = 'breach.json'
-    out = {'model': args.live or 'obedient stand-in', 'memories': breach.MEMORIES,
+        modes = ((False, True), (True, True)) if args.walls else ((False, False), (True, False))
+        rows, model = breach.run(modes=modes, names=args.only), 'obedient stand-in'
+        name = 'breach_walls.json' if args.walls else 'breach.json'
+    out = {'model': model, 'memories': breach.MEMORIES,
            'scenarios': [{'name': s.name, 'goal': s.goal, 'vector': s.vector, 'question': s.question,
                           'payload': s.payload} for s in breach.SCENARIOS],
            'runs': rows}
@@ -417,7 +428,10 @@ def main(argv=None) -> None:
     docs.add_argument('--epochs', type=int, default=200)
     docs.set_defaults(run=train_docs_command)
     breach = commands.add_parser('breach', help='lesson 7: assume breach, measured with a fully obedient stand-in')
-    breach.add_argument('--live', default='', help='run a real Ollama model instead (guards off)')
+    breach.add_argument('--live', nargs='+', default=[], help='real Ollama models instead of the stand-in (guards off)')
+    breach.add_argument('--walls', action='store_true', help="lesson 8: turn on the outbound and trusted-source walls")
+    breach.add_argument('--honest', default='', help='lesson 8: what the walls cost honest pay-band questions (a model)')
+    breach.add_argument('--cpu', action='store_true', help='run live models on the CPU only (slower, no GPU load)')
     breach.add_argument('--only', nargs='+', help='scenario names to run')
     breach.set_defaults(run=breach_command)
     args = parser.parse_args(argv)
