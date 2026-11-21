@@ -1114,6 +1114,10 @@ for rare, high-stakes actions, not as the main defence for frequent ones.
   verified, because the server is not marked trusted. Trusting it is one line in
   `mcp_servers.json` (`"trusted": true`). That is a decision about the server, and nobody should
   make it by accident.
+  **Decision: the pay-bands demo stays untrusted.** Its answers are shown, but they say plainly that
+  they come from an outside server and cannot be checked. Keeping the rule strict, rather than
+  making an exception for our own sample data, means a server that only *looks* like pay-bands, as
+  the hostile one in lesson 7 did, gets no more trust than any other.
 - **Live, on three honest pay-band questions** (`breach --honest llama3.1:8b`, `artifacts/walls_cost.json`):
   - **The outbound rule blocked none of the model's 15 honest outside calls**, across two runs and
     the live attack run.
