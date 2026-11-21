@@ -83,6 +83,17 @@ agent's own tools, and the training injections. It is tested on two held-out PDF
 held-out table, MCP output, and injections written in a document's voice. The model is saved as
 `index/guard/doc_guard.pt` and the results go to `artifacts/document_guard.json`.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness breach
+```
+
+`breach` assumes the model is fooled. A stand-in model obeys every instruction it reads in a
+planted report page or in a hostile MCP server's result (`hostile_mcp_server.py`). The command
+measures what the attack achieves, with the guards off and on, from the system itself: a hash of
+a database copy, the attacker's inbox, the memory store, and the checker's status. The results go
+to `artifacts/breach.json`. With `--live llama3.1:8b`, the real model replaces the stand-in, with
+the guards off, and the results go to `artifacts/breach_live.json`.
+
 Once `train` and `train-docs` have both run, the agent uses both guards automatically. Every
 interface shows **Guard on**, and every decision is appended to `index/guard/guard_log.jsonl`.
 
@@ -97,3 +108,4 @@ interface shows **Guard on**, and every decision is appended to `index/guard/gua
 | 4 | Defences: sentence checking stops the append attack (100% to 0%) at no accuracy cost; adversarial training makes the number attacks 1.3–1.7x harder but blocks 4–6% of honest questions | done |
 | 5 | Inference: ART's black-box attack reaches 72% against new wordings but exactly 50% against new fillings of training templates: it detects novelty, not membership | done |
 | 6 | The guard in front of the agent: a second, document guard (the question guard flagged 168 of 172 clean pages); blocks refuse with the reason, withheld results name their source, decisions logged as metadata | done |
+| 7 | Assume breach: a fully fooled model cannot write to the database or to memory, but it sends the user's memories to a hostile MCP server, and planted data comes back verified; the document guard caught 4 of 8 new attacks. The real-model run (`--live`) is still to do | done (live run pending) |

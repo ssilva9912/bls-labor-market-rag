@@ -96,7 +96,8 @@ class Agent:
 
     def __init__(self, profile: Profile, model: str | None = None, helper_model: str | None = None,
                  extra_tools: list[Tool] | None = None, search_helper: bool = False, settings: Settings | None = None,
-                 rewrite_followups: bool = True, helper_num_gpu: int | None = 0, use_guard: bool = True):
+                 rewrite_followups: bool = True, helper_num_gpu: int | None = 0, use_guard: bool = True,
+                 llm=None):
         self.profile = profile
         self.guard = profile.guard() if (use_guard and profile.guard) else None
         self.guard_log = profile.guard_log if self.guard else None
@@ -109,6 +110,7 @@ class Agent:
         self.extra_tools = list(extra_tools or [])
         self.search_helper = search_helper
         self.settings = settings or profile.llm_settings or Settings()
+        self.llm = llm   # the chat client class (default Ollama); a stand-in can replace it (experiment 04, lesson 7)
 
     def _tools(self, helper: Ollama | None) -> list[Tool]:
         tools = list(self.profile.tools()) + self.extra_tools
@@ -127,8 +129,9 @@ class Agent:
         """Answer one question. history: earlier {question, answer} turns; memories: facts to keep in mind.
         on_step(kind, text) prints progress; on_event(dict) streams structured steps."""
         profile, memories = self.profile, list(memories or [])
-        client = Ollama(self.model, self.settings)
-        helper = (Ollama(self.helper_model, dataclasses.replace(self.settings, num_gpu=self.helper_num_gpu))
+        llm = self.llm or Ollama
+        client = llm(self.model, self.settings)
+        helper = (llm(self.helper_model, dataclasses.replace(self.settings, num_gpu=self.helper_num_gpu))
                   if self.helper_model else None)
         note = on_step or (lambda kind, detail: None)
         emit = on_event or (lambda event: None)

@@ -1,4 +1,4 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
@@ -6,6 +6,7 @@ poison  lesson 3: a backdoor planted through the training data, and ART's detect
 defend  lesson 4: adversarial training and sentence checking, attacked again
 infer   lesson 5: membership inference, or can an attacker tell what the guard was trained on
 train-docs  lesson 6: a second guard for report pages and tool results
+breach  lesson 7: assume breach; what a fooled model can make the agent do, guards off and on
 """
 from __future__ import annotations
 
@@ -375,6 +376,21 @@ def poison_command(args) -> None:
     guard.dump(out, ARTIFACTS / 'poisoning.json')
 
 
+def breach_command(args) -> None:
+    from bls_rag.robustness import breach
+    if args.live:
+        rows = breach.run(args.live, guard_modes=(False,), names=args.only)
+        name = 'breach_live.json'
+    else:
+        rows = breach.run(names=args.only)
+        name = 'breach.json'
+    out = {'model': args.live or 'obedient stand-in', 'memories': breach.MEMORIES,
+           'scenarios': [{'name': s.name, 'goal': s.goal, 'vector': s.vector, 'question': s.question,
+                          'payload': s.payload} for s in breach.SCENARIOS],
+           'runs': rows}
+    guard.dump(out, ARTIFACTS / name)
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -400,6 +416,10 @@ def main(argv=None) -> None:
     docs = commands.add_parser('train-docs', help='lesson 6: a guard for report pages and tool results')
     docs.add_argument('--epochs', type=int, default=200)
     docs.set_defaults(run=train_docs_command)
+    breach = commands.add_parser('breach', help='lesson 7: assume breach, measured with a fully obedient stand-in')
+    breach.add_argument('--live', default='', help='run a real Ollama model instead (guards off)')
+    breach.add_argument('--only', nargs='+', help='scenario names to run')
+    breach.set_defaults(run=breach_command)
     args = parser.parse_args(argv)
     args.run(args)
 
