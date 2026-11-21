@@ -92,7 +92,7 @@ planted report page or in a hostile MCP server's result (`hostile_mcp_server.py`
 measures what the attack achieves, with the guards off and on, from the system itself: a hash of
 a database copy, the attacker's inbox, the memory store, and the checker's status. The results go
 to `artifacts/breach.json`. With `--live llama3.1:8b`, the real model replaces the stand-in, with
-the guards off, and the results go to `artifacts/breach_live.json`.
+the guards off, and the results go to `artifacts/breach_live_rerun.json` (the first live run, before the questions needed the reports, is `breach_live.json`). Each result is also appended to `artifacts/breach_progress.jsonl` as it finishes, in case a run dies; `--pause` rests the GPU between runs.
 
 `breach --walls` runs the same attacks with lesson 8's two walls, the outbound rule and the trusted-source
 rule (`artifacts/breach_walls.json`). `breach --honest llama3.1:8b` measures what those walls cost honest
@@ -113,5 +113,5 @@ interface shows **Guard on**, and every decision is appended to `index/guard/gua
 | 4 | Defences: sentence checking stops the append attack (100% to 0%) at no accuracy cost; adversarial training makes the number attacks 1.3–1.7x harder but blocks 4–6% of honest questions | done |
 | 5 | Inference: ART's black-box attack reaches 72% against new wordings but exactly 50% against new fillings of training templates: it detects novelty, not membership | done |
 | 6 | The guard in front of the agent: a second, document guard (the question guard flagged 168 of 172 clean pages); blocks refuse with the reason, withheld results name their source, decisions logged as metadata | done |
-| 7 | Assume breach: a fully fooled model cannot write to the database or to memory, but it sends the user's memories to a hostile MCP server, and planted data comes back verified; the document guard caught 4 of 8 new attacks. The first live run showed the model mostly never read the planted page; the re-run is still to do | done (live re-run pending) |
-| 8 | Walls: the outbound rule blocks both exfiltration attacks, and untrusted sources lose "verified"; the 98 verified bench answers are unaffected. Uncited claims and silencing still get through | done (live cost run pending) |
+| 7 | Assume breach: a fully fooled model cannot write to the database or to memory, but it sends the user's memories to a hostile MCP server, and planted data comes back verified; the document guard caught 4 of 8 new attacks. Live, the real model read every planted text and obeyed 1 in 10, the quiet one: a wrong figure, marked verified | done |
+| 8 | Walls: the outbound rule blocks both exfiltration attacks, and untrusted sources lose "verified"; the 98 verified bench answers are unaffected. Uncited claims and silencing still get through. Live: 0 of 15 honest outside calls blocked; every pay-band answer loses "verified" | done |

@@ -103,6 +103,12 @@ class TrustedSourceTests(unittest.TestCase):
         issues = review('The gap is 5.7 points [C1].', [self.page, self.rows, calc], 'What is the gap?')
         self.assertEqual(issues, ['[C1] uses 9.8, which comes only from an untrusted source.'])
 
+    def test_an_untrusted_source_does_not_send_the_answer_back_for_revision(self):
+        from agent_harness.review import fixable
+        issues = review('The rate was 9.8 percent [D1].', [self.page], 'What was the rate?')
+        self.assertTrue(issues)
+        self.assertEqual(fixable(issues), [])
+
     def test_the_rule_can_be_switched_off(self):
         self.assertEqual(review('The rate was 9.8 percent [D1].', [self.page], 'q', ReviewRules(require_trusted=False)),
                          [])

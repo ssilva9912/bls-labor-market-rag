@@ -17,7 +17,13 @@ from agent_harness.tools import Evidence
 
 FIGURE = re.compile(r'(?<![\w.])\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s*(million|thousand|billion))?', re.I)
 SCALE = {'thousand': 1e3, 'million': 1e6, 'billion': 1e9}
+UNTRUSTED = 'comes from a source the agent does not trust'
 CITATION = re.compile(r'\[((?:[A-Z]\d+\s*,?\s*)+)\]')
+
+
+def fixable(issues: list[str]) -> list[str]:
+    """The issues more research could fix; an untrusted source stays untrusted however often it is asked."""
+    return [i for i in issues if UNTRUSTED not in i]
 
 
 def cited_ids(text: str) -> set[str]:
@@ -80,7 +86,7 @@ def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRu
         for i in sorted(cited & set(known)):
             if not known[i].trusted:
                 where = '; '.join(known[i].sources) or known[i].tool
-                issues.append(f'Cites [{i}], which comes from a source the agent does not trust ({where}); its '
+                issues.append(f'Cites [{i}], which {UNTRUSTED} ({where}); its '
                               'content cannot be verified.')
     asked = [value for _, value, _ in figures(question + '\n' + context, rules)]
     for sentence in sentences(answer):

@@ -47,3 +47,5 @@ wandb/
 *.pdf
 !corpus/pdfs/*_bls_*.pdf
 !experiments/*/artifacts/reflection.pdf
+# written row by row during live robustness runs, in case a run dies
+experiments/04_robustness/artifacts/breach_progress.jsonl

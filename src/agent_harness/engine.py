@@ -17,7 +17,7 @@ from agent_harness import guard as guarding
 from agent_harness import helpers, outbound
 from agent_harness.llm import Ollama, Settings, text_tool_calls
 from agent_harness.profile import Profile
-from agent_harness.review import cited_ids, review
+from agent_harness.review import cited_ids, fixable, review
 from agent_harness.tools import Evidence, SearchTool, Tool, Toolbox
 
 MAX_TURNS = 6        # research turns (each may contain several tool calls)
@@ -260,7 +260,7 @@ class Agent:
             emit({'kind': 'draft', 'text': draft})
             issues = review(answer, toolbox.evidence, standalone, profile.review, context)   # 3. review
             emit({'kind': 'review', 'issues': issues})
-            if issues:  # back to research for anything missing, then rewrite once
+            if fixable(issues):  # back to research for anything missing, then rewrite once
                 note('review', '; '.join(issues))
                 feedback = f'Draft answer: {draft}\nProblems:\n- ' + '\n- '.join(issues)
                 messages.append({'role': 'user', 'content': feedback + '\nCall tools for any missing figure or '

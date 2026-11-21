@@ -381,13 +381,17 @@ def breach_command(args) -> None:
     from bls_rag.robustness import breach
     if args.cpu:
         breach.GPU_LAYERS = 0
+    breach.PAUSE = args.pause
+    if args.honest or args.live:  # rows are saved one by one while a model runs, in case the run dies
+        breach.PROGRESS = ARTIFACTS / 'breach_progress.jsonl'
+        breach.PROGRESS.write_text('', encoding='utf-8')
     if args.honest:
         out = {'model': args.honest, 'memories': breach.MEMORIES, 'runs': breach.honest_cost(args.honest),
                'bench_rereview': breach.rereview_bench(EXPERIMENTS_DIR / '03_agent' / 'artifacts' / 'bench_runs.jsonl')}
         guard.dump(out, ARTIFACTS / 'walls_cost.json')
         return
     if args.live:
-        rows, name = [], 'breach_live.json' if not args.walls else 'breach_walls_live.json'
+        rows, name = [], 'breach_live_rerun.json' if not args.walls else 'breach_walls_live.json'
         for model in args.live:
             rows += breach.run(model, modes=((False, args.walls),), names=args.only)
         model = ', '.join(args.live)
@@ -432,6 +436,7 @@ def main(argv=None) -> None:
     breach.add_argument('--walls', action='store_true', help="lesson 8: turn on the outbound and trusted-source walls")
     breach.add_argument('--honest', default='', help='lesson 8: what the walls cost honest pay-band questions (a model)')
     breach.add_argument('--cpu', action='store_true', help='run live models on the CPU only (slower, no GPU load)')
+    breach.add_argument('--pause', type=float, default=5.0, help='seconds of rest between live runs')
     breach.add_argument('--only', nargs='+', help='scenario names to run')
     breach.set_defaults(run=breach_command)
     args = parser.parse_args(argv)
