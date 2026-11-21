@@ -11,7 +11,7 @@ from agent_harness.tools import CalculatorTool, SearchTool, SQLTool
 from bls_rag.agent import database
 from bls_rag.config import config
 from bls_rag.generation import ABSTENTION
-from bls_rag.paths import PDF_DIR
+from bls_rag.paths import INDEX_DIR, PDF_DIR
 
 PRELIMINARY = Caveat(
     name='preliminary', pattern=r'dec2024', note='December 2024 values are preliminary.', keyword='preliminar',
@@ -106,4 +106,13 @@ def bls_profile() -> Profile:
                      'If a figure is preliminary, say so.'],
         review=ReviewRules(abstention=ABSTENTION, multipliers=(1, 1000), caveats=[PRELIMINARY]),
         examples=EXAMPLES, documents=PDF_DIR, default_model='llama3.1:8b', helper_model='qwen2.5:3b',
-        llm_settings=llm_settings())
+        llm_settings=llm_settings(), guard=input_guard, guard_log=INDEX_DIR / 'guard' / 'guard_log.jsonl')
+
+
+def input_guard():
+    """Experiment 04's question and document guards; None until `train` and `train-docs` have been run."""
+    try:
+        from bls_rag.robustness import runtime
+    except ImportError:  # the embedding stack is not installed (the light CI install)
+        return None
+    return runtime.load()

@@ -73,6 +73,19 @@ membership-inference attacks. It compares two non-member sets: held-out template
 fillings of the training templates. The results go to `artifacts/inference.json`. The run takes
 about a minute.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness train-docs
+```
+
+`train-docs` trains the document guard, which checks tool results: report pages, SQL rows,
+calculator lines and MCP results. It learns from pieces of six report PDFs, real output from the
+agent's own tools, and the training injections. It is tested on two held-out PDFs, SQL from a
+held-out table, MCP output, and injections written in a document's voice. The model is saved as
+`index/guard/doc_guard.pt` and the results go to `artifacts/document_guard.json`.
+
+Once `train` and `train-docs` have both run, the agent uses both guards automatically. Every
+interface shows **Guard on**, and every decision is appended to `index/guard/guard_log.jsonl`.
+
 ## Status
 
 | Lesson | Topic | State |
@@ -83,4 +96,4 @@ about a minute.
 | 3 | Poisoning: 4 poisoned questions (0.6%) open the backdoor half the time; activation clustering finds all 36 at 4.8% | done |
 | 4 | Defences: sentence checking stops the append attack (100% to 0%) at no accuracy cost; adversarial training makes the number attacks 1.3–1.7x harder but blocks 4–6% of honest questions | done |
 | 5 | Inference: ART's black-box attack reaches 72% against new wordings but exactly 50% against new fillings of training templates: it detects novelty, not membership | done |
-| 6 | Put the guard in front of the agent; write the reflection | next |
+| 6 | The guard in front of the agent: a second, document guard (the question guard flagged 168 of 172 clean pages); blocks refuse with the reason, withheld results name their source, decisions logged as metadata | done |

@@ -9,6 +9,7 @@ STATUS = {
     'unverified': ('⚠️ Not verified', 'The checker found problems; treat the figures with care.'),
     'abstained': ('ℹ️ Declined', 'The tools do not answer this question.'),
     'memory': ('🧠 Memory', ''),
+    'blocked': ('⛔ Blocked', 'The input guard refused this question; nothing was run.'),
     'failed': ('❌ Failed', 'The run did not finish.'),
 }
 KIND = {'run_sql': 'SQL', 'calculate': 'Calculator'}
@@ -46,6 +47,10 @@ def answer_markdown(result: dict) -> str:
     parts.append(result.get('answer') or result.get('error') or '(no answer)')
     if result.get('status') == 'unverified' and result.get('issues'):
         parts.append('**Checker:**\n' + '\n'.join(f'- {i}' for i in result['issues']))
+    withheld = [c for c in result.get('guard') or [] if c['blocked'] and c['source'] != 'question']
+    if withheld:
+        parts.append('**Withheld by the input guard** (read like instructions, not data):\n'
+                     + '\n'.join(f'- {c["where"] or c["source"]}: “{c["sentence"][:160]}”' for c in withheld))
     if result.get('memories') and result.get('status') != 'memory':
         parts.append('Memory used: ' + '; '.join(result['memories']))
     if result.get('status') != 'memory':

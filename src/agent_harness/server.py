@@ -54,7 +54,12 @@ class App:
         return {'title': self.profile.title, 'subtitle': self.profile.subtitle, 'examples': self.profile.examples,
                 'models': models, 'default_model': self.profile.default_model,
                 'helper_model': self.profile.helper_model, 'ollama_error': error, 'tools': tools,
-                'mcp': self.hub.status() if self.hub else [], 'documents': bool(self.profile.documents)}
+                'mcp': self.hub.status() if self.hub else [], 'documents': bool(self.profile.documents),
+                'guard': self._guard_version()}
+
+    def _guard_version(self) -> str | None:
+        guard = self.profile.guard() if self.profile.guard else None
+        return getattr(guard, 'version', None) if guard is not None else None
 
     # ---- asking ----
     def ask(self, conversation_id: str, payload: dict) -> str:
@@ -70,6 +75,7 @@ class App:
         if not isinstance(model, str) or (helper is not None and not isinstance(helper, str)):
             raise RequestError(400, 'Choose a model.')
         options = {'model': model, 'helper_model': helper, 'search_helper': bool(payload.get('search_helper')),
+                   'use_guard': bool(payload.get('use_guard', True)),
                    'extra_tools': self.hub.tools() if self.hub and payload.get('use_mcp', True) else None}
         with self.lock:
             if self.busy:

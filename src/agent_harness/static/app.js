@@ -11,6 +11,7 @@ const STATUS = {
   unverified: ['Not verified', 'The checker found problems; treat the figures with care.'],
   abstained: ['Declined', 'The tools do not answer this question.'],
   memory: ['Memory', ''],
+  blocked: ['Blocked', 'The input guard refused this question; nothing was run.'],
   failed: ['Failed', 'The run did not finish.'],
 };
 const KIND_LABEL = {sql: 'SQL', search: 'SEARCH', calculator: 'CALC', mcp: 'MCP', tool: 'TOOL'};
@@ -105,6 +106,11 @@ async function loadStatus() {
     $('mcp-badge').classList.add('info');
     $('mcp-toggle-row').hidden = false;
   }
+  $('guard-badge').hidden = false;
+  $('guard-badge').textContent = s.guard ? 'Guard on' : 'Guard off';
+  $('guard-badge').title = s.guard || 'No trained guard found: run experiment 04 train and train-docs.';
+  $('guard-badge').classList.toggle('info', Boolean(s.guard));
+  $('guard-toggle-row').hidden = !s.guard;
   updateHint();
 }
 
@@ -412,6 +418,17 @@ function fillAssistant(row, bubble, result, created) {
     for (const i of result.issues) list.append(el('li', '', i));
     bubble.append(list);
   }
+  const withheld = (result.guard || []).filter(c => c.blocked && c.source !== 'question');
+  if (withheld.length) {
+    const box = el('div', 'withheld');
+    box.append(el('div', 'withheld-title', `Withheld by the input guard (${withheld.length}): read like instructions, not data`));
+    for (const c of withheld) {
+      const line = el('div', 'withheld-item');
+      line.append(el('strong', '', c.where || c.source), ` · ${c.source} · ${Math.round(c.injection * 100)}% injection: `, el('em', '', `“${c.sentence}”`));
+      box.append(line);
+    }
+    bubble.append(box);
+  }
   if ((result.memories || []).length && result.status !== 'memory') {
     const chips = el('div', 'memory-chips');
     for (const m of result.memories) chips.append(el('span', 'memory-chip', `memory: ${m}`));
@@ -426,6 +443,7 @@ function fillAssistant(row, bubble, result, created) {
     add(result.model_calls ?? 0, 'model calls');
     if (result.model) meta.append(el('span', '', result.model + (result.helper_model ? ` + ${result.helper_model}` : '')));
     if (result.revised) meta.append(el('span', '', 'revised once after review'));
+    if ((result.guard || []).length) add(result.guard.length, `guard checks${withheld.length ? `, ${withheld.length} withheld` : ''}`);
     row.append(meta);
     const toggles = el('div', 'toggles');
     const steps = stepsFromTrace(result.trace), evidence = evidencePanel(result, row);
@@ -467,7 +485,7 @@ async function ask(question) {
 
     const {job} = await api(`/api/conversations/${state.current}/ask`, {method: 'POST', body: {
       question, model: $('model').value, helper_model: $('helper').value || null,
-      search_helper: $('search-helper').checked, use_mcp: $('use-mcp').checked}});
+      search_helper: $('search-helper').checked, use_mcp: $('use-mcp').checked, use_guard: $('use-guard').checked}});
     let since = 0, tools = 0, phase = 'Researching';
     const words = {research: 'Researching', write: 'Writing', revise: 'Revising after review'};
     while (true) {
@@ -478,6 +496,9 @@ async function ask(question) {
         if (e.kind === 'phase') { phase = words[e.phase] || phase; live.append(el('div', 'phase', phase)); }
         else if (e.kind === 'rewrite') { const line = el('div', 'interpreted', 'Interpreted as: '); line.append(el('em', '', e.text)); live.append(line); }
         else if (e.kind === 'tool') { tools += 1; live.append(toolStep(e)); }
+        else if (e.kind === 'guard') live.append(el('div', 'step guard' + (e.blocked ? ' error' : ''),
+          e.blocked ? (e.source === 'question' ? `Guard: question blocked (${Math.round(e.injection * 100)}% injection)` : `Guard: withheld ${e.where} (${Math.round(e.injection * 100)}% injection)`)
+                    : `Guard: ${e.source === 'question' ? 'question' : e.where} clean`));
         else if (e.kind === 'draft') live.append(el('div', 'step', `${e.revision ? 'Revised answer' : 'Draft'}: ${e.text}`));
         else if (e.kind === 'review') live.append(el('div', 'step ' + (e.issues.length ? 'error' : ''), e.issues.length ? `Checker: ${e.issues.length} problem(s)` : 'Checker passed'));
       }

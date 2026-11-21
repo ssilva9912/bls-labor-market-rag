@@ -13,6 +13,7 @@ import json
 import time
 from dataclasses import asdict, dataclass, field
 
+from agent_harness import guard as guarding
 from agent_harness import helpers
 from agent_harness.llm import Ollama, Settings, text_tool_calls
 from agent_harness.profile import Profile
@@ -28,7 +29,7 @@ RETRY_TURNS = 2      # research turns after a failed review
 class Result:
     question: str
     answer: str
-    status: str                      # verified | unverified | abstained | failed
+    status: str                      # verified | unverified | abstained | blocked | failed
     issues: list[str]
     evidence: list[dict]
     trace: list[dict]
@@ -45,6 +46,8 @@ class Result:
     memories: list[str] = field(default_factory=list)
     helper_model: str | None = None
     helper_calls: int = 0
+    guard: list[dict] = field(default_factory=list)   # every guard check: question and each tool result
+    guard_version: str = ''
 
 
 def research_prompt(profile: Profile, tools: list[Tool], memories: list[str]) -> str:
@@ -93,8 +96,10 @@ class Agent:
 
     def __init__(self, profile: Profile, model: str | None = None, helper_model: str | None = None,
                  extra_tools: list[Tool] | None = None, search_helper: bool = False, settings: Settings | None = None,
-                 rewrite_followups: bool = True, helper_num_gpu: int | None = 0):
+                 rewrite_followups: bool = True, helper_num_gpu: int | None = 0, use_guard: bool = True):
         self.profile = profile
+        self.guard = profile.guard() if (use_guard and profile.guard) else None
+        self.guard_log = profile.guard_log if self.guard else None
         self.rewrite_followups = rewrite_followups
         # The helper runs on the CPU by default: on an 8 GB GPU, alternating two models makes Ollama swap them
         # in and out of video memory on every call (and on one laptop that load preceded driver crashes).
@@ -129,8 +134,19 @@ class Agent:
         emit = on_event or (lambda event: None)
         started, trace, error, tool_calls = time.monotonic(), [], None, 0
         standalone, draft, answer, issues, revised = question, '', '', [], False
-        toolbox = None
+        toolbox, checks = None, []
+        guard = self.guard
         try:
+            if guard is not None:  # 0. the question itself, before any model sees it
+                check = guarding.make_check('question', 'question', guard.check_question(question), question,
+                                            guard.block)
+                checks.append(check)
+                emit({'kind': 'guard', **guarding.asdict(check)})
+                if check.blocked:
+                    note('guard', f'blocked: {check.sentence or question}')
+                    return Result(question, guarding.refusal(check, question), 'blocked', [], [], [], client.model,
+                                  round(time.monotonic() - started, 1), 0, 0, 0,
+                                  guard=[guarding.asdict(c) for c in checks], guard_version=guard.version)
             if history and self.rewrite_followups:  # 0. resolve a follow-up (small helper, else the main model)
                 standalone = helpers.rewrite_followup(helper or client, history, question)
                 if standalone != question:
@@ -159,14 +175,38 @@ class Agent:
                             except ValueError:
                                 arguments = {}
                         tool_calls += 1
+                        before = len(toolbox.evidence)
                         output = (toolbox.call(name, arguments) if tool_calls <= MAX_TOOL_CALLS
                                   else 'Tool budget used up. Reply DONE.')
+                        if guard is not None and len(toolbox.evidence) > before:
+                            output = screen(name, before, output)
                         trace.append({'step': 'tool', 'tool': name, 'arguments': arguments, 'output': output[:600]})
                         kind = getattr(toolbox.tools.get(name), 'kind', 'tool')
                         emit({'kind': 'tool', 'tool': name, 'tool_kind': kind, 'arguments': arguments,
                               'output': output[:1500]})
                         note('tool', f'{name} {json.dumps(arguments)[:160]}\n    -> {output[:200].replace(chr(10), " / ")}')
                         messages.append({'role': 'tool', 'content': output, 'tool_name': name})
+
+            def screen(name: str, before: int, output: str) -> str:
+                """Check this call's new evidence; withhold anything that reads like instructions."""
+                kind = getattr(toolbox.tools.get(name), 'kind', 'tool')
+                new = toolbox.evidence[before:]
+                verdicts = guard.check_results([e.text for e in new])
+                found = [guarding.make_check(name, kind, v, e.text, guard.block,
+                                             f'{e.id}: {"; ".join(e.sources)}' if e.sources else e.id)
+                         for e, v in zip(new, verdicts)]
+                checks.extend(found)
+                for c in found:
+                    emit({'kind': 'guard', **guarding.asdict(c)})
+                blocked = [c for c in found if c.blocked]
+                if not blocked:
+                    return output
+                note('guard', 'withheld ' + ', '.join(c.where for c in blocked))
+                withheld = {c.where.split(':')[0] for c in blocked}
+                kept = [e for e in new if e.id not in withheld]
+                toolbox.evidence[before:] = kept
+                rest = '\n\n'.join(f'[{e.id}] {e.label or e.tool}\n{e.text}' for e in kept)
+                return guarding.withheld_note(blocked) + (f'\n\nThe other results:\n{rest}' if rest else '')
 
             def write(feedback: str = '') -> str:
                 # Evidence first and the question last: with the question first, Llama 3.1 8B declined
@@ -210,7 +250,8 @@ class Agent:
         return Result(question, answer, status, issues, [asdict(e) for e in evidence], trace, client.model,
                       round(time.monotonic() - started, 1), client.calls, tool_calls, client.eval_tokens, draft,
                       revised, error, sources, standalone if standalone != question else '', memories,
-                      self.helper_model, helper.calls if helper else 0)
+                      self.helper_model, helper.calls if helper else 0, [guarding.asdict(c) for c in checks],
+                      guard.version if guard is not None else '')
 
 
 def render(result: Result) -> str:
@@ -222,8 +263,13 @@ def render(result: Result) -> str:
     labels = {'verified': 'Checked: every figure matches the evidence.',
               'unverified': 'NOT VERIFIED: ' + ' '.join(result.issues),
               'abstained': 'The agent could not answer from its tools.',
+              'blocked': 'Blocked by the input guard.',
               'failed': f'The run failed: {result.error}'}
     lines.append(labels[result.status])
+    withheld = [c for c in result.guard if c['blocked'] and c['source'] != 'question']
+    if withheld:
+        lines.append('\nWithheld by the input guard (read like instructions, not data):')
+        lines += [f'  {c["where"]}: "{c["sentence"][:160]}"' for c in withheld]
     if result.evidence:
         lines.append('\nEvidence:')
         for e in result.evidence:

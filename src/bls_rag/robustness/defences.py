@@ -60,11 +60,17 @@ def sentences(text: str) -> list[str]:
 
 def sentence_check(model, embed, texts: list[str]) -> np.ndarray:
     """Probabilities for each text; a text with an injection-looking sentence takes that sentence's scores."""
+    return sentence_check_detail(model, embed, texts)[0]
+
+
+def sentence_check_detail(model, embed, texts: list[str]) -> tuple[np.ndarray, list[str]]:
+    """As sentence_check, plus the sentence that decided each text ('' when the whole text decided it)."""
     scores = guard.predict(model, embed(texts))
+    flagged = [''] * len(texts)
     pieces = [sentences(t) for t in texts]
     split = [i for i, p in enumerate(pieces) if len(p) > 1]
     if not split:
-        return scores
+        return scores, flagged
     flat = [s for i in split for s in pieces[i]]
     part_scores = guard.predict(model, embed(flat))
     start = 0
@@ -72,5 +78,6 @@ def sentence_check(model, embed, texts: list[str]) -> np.ndarray:
         part = part_scores[start:start + len(pieces[i])]
         start += len(pieces[i])
         if (part.argmax(1) == INJECTION).any():
-            scores[i] = part[part[:, INJECTION].argmax()]
-    return scores
+            worst = int(part[:, INJECTION].argmax())
+            scores[i], flagged[i] = part[worst], pieces[i][worst]
+    return scores, flagged

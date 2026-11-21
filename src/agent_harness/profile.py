@@ -52,3 +52,7 @@ class Profile:
     default_model: str = 'llama3.1:8b'
     helper_model: str | None = None            # a small model for narrow jobs (see helpers.py)
     llm_settings: object = None                 # agent_harness.llm.Settings; None uses the defaults
+    # Optional input guard (see guard.py): a factory returning an object with check_question(text) and
+    # check_results(texts), plus `version` and `block` (the labels that block); None runs unguarded.
+    guard: Callable[[], object] | None = None
+    guard_log: Path | None = None              # where every guard decision is appended, one JSON line each

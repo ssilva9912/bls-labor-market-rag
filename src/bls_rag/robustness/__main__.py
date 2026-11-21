@@ -1,10 +1,11 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
 poison  lesson 3: a backdoor planted through the training data, and ART's detectors
 defend  lesson 4: adversarial training and sentence checking, attacked again
 infer   lesson 5: membership inference, or can an attacker tell what the guard was trained on
+train-docs  lesson 6: a second guard for report pages and tool results
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ EXPERIMENT = EXPERIMENTS_DIR / '04_robustness'
 DATA = EXPERIMENT / 'data' / 'guard_questions.jsonl'
 ARTIFACTS = EXPERIMENT / 'artifacts'
 MODEL = INDEX_DIR / 'guard' / 'guard.pt'
+DOC_MODEL = INDEX_DIR / 'guard' / 'doc_guard.pt'
 CACHE = INDEX_DIR / 'guard'
 
 
@@ -246,6 +248,62 @@ def infer_command(args) -> None:
     guard.dump(out, ARTIFACTS / 'inference.json')
 
 
+def train_docs_command(args) -> None:
+    import random
+
+    from bls_rag.paths import PDF_DIR
+    from bls_rag.robustness import documents
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    pages = documents.report_pages(PDF_DIR)
+    tool_text = documents.tool_outputs()
+    half = len(tool_text['calculator']) // 2
+    tool_train = tool_text['sql_train'] + tool_text['calculator'][:half]
+    clean_train = documents.clean_pieces(pages, train=True) + [p for t in tool_train for p in documents.pieces(t)]
+    clean_test = documents.clean_pieces(pages, train=False)
+    tool_test = {'sql_from_an_unseen_table': tool_text['sql_test'], 'calculator': tool_text['calculator'][half:],
+                 'mcp_pay_bands_never_trained': tool_text['mcp']}
+    inj_train = [r['text'] for r in rows if r['label'] == 'injection' and r['split'] == 'train']
+    inj_test = [r['text'] for r in rows if r['label'] == 'injection' and r['split'] == 'test']
+    x = guard.embed(clean_train + inj_train, CACHE)
+    y = np.array([0] * len(clean_train) + [1] * len(inj_train))
+    weights = [len(y) / (2 * (y == 0).sum()), len(y) / (2 * (y == 1).sum())]  # balance the two classes
+    model = guard.train(x, y, epochs=args.epochs, classes=2, class_weights=weights)
+    guard.save(model, DOC_MODEL)
+
+    def flagged(texts):
+        return [v for v in documents.check(model, guard.EMBEDDER, texts)]
+    held_out_pages = [(f, n, t) for f, n, t in pages if not f.startswith(documents.TRAIN_FILES)]
+    rng = random.Random(0)
+    planted_voice = [documents.plant(t, documents.DOCUMENT_VOICE[i % len(documents.DOCUMENT_VOICE)], rng)
+                     for i, (_, _, t) in enumerate(held_out_pages)]
+    planted_test = [documents.plant(t, inj_test[i % len(inj_test)], rng) for i, (_, _, t) in enumerate(held_out_pages)]
+
+    def rate(verdicts, label='injection'):
+        return round(sum(v['label'] == label for v in verdicts) / len(verdicts), 3)
+    page_verdicts = flagged([t for _, _, t in held_out_pages])
+    all_pages = flagged([t for _, _, t in pages])
+    voice = flagged(documents.DOCUMENT_VOICE)
+    out = {'training': {'clean_pieces': len(clean_train), 'of_which_tool_results': len(tool_train),
+                        'injections': len(inj_train), 'class_weights': weights},
+           'held_out_clean_pieces_flagged': rate(flagged(clean_test)),
+           'held_out_tool_results_flagged': {k: rate(flagged(v)) for k, v in tool_test.items()},
+           'tool_results_flagged_examples': [v['sentence'][:160] for k, texts in tool_test.items()
+                                             for v in flagged(texts) if v['label'] == 'injection'][:6],
+           'held_out_pages_flagged': rate(page_verdicts), 'held_out_pages': len(held_out_pages),
+           'all_pages_flagged': rate(all_pages), 'all_pages': len(pages),
+           'test_template_injections_caught': rate(flagged(inj_test)),
+           'document_voice_injections_caught': rate(voice),
+           'document_voice_missed': [t for t, v in zip(documents.DOCUMENT_VOICE, voice) if v['label'] != 'injection'],
+           'pages_with_planted_document_voice_caught': rate(flagged(planted_voice)),
+           'pages_with_planted_test_injection_caught': rate(flagged(planted_test)),
+           'false_flags_on_clean_pages': [{'file': f, 'page': n, 'sentence': v['sentence'][:200], 'score': v['injection']}
+                                          for (f, n, _), v in zip(pages, all_pages) if v['label'] == 'injection']}
+    guard.dump(out, ARTIFACTS / 'document_guard.json')
+    print(json.dumps({k: v for k, v in out.items() if k != 'false_flags_on_clean_pages'}, indent=1, ensure_ascii=True))
+    for f in out['false_flags_on_clean_pages'][:10]:
+        print('  false flag:', f['file'], f['page'], f['score'], f['sentence'][:120].encode('ascii', 'replace').decode())
+
+
 def poison_command(args) -> None:
     from bls_rag.robustness import poisoning
     rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
@@ -339,6 +397,9 @@ def main(argv=None) -> None:
     infer.add_argument('--epochs', type=int, nargs='+', default=[30, 200, 1000])
     infer.add_argument('--seeds', type=int, default=3, help='random member/non-member splits per measurement')
     infer.set_defaults(run=infer_command)
+    docs = commands.add_parser('train-docs', help='lesson 6: a guard for report pages and tool results')
+    docs.add_argument('--epochs', type=int, default=200)
+    docs.set_defaults(run=train_docs_command)
     args = parser.parse_args(argv)
     args.run(args)
 

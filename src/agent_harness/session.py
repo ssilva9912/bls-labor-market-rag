@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Callable
 
+from agent_harness.guard import log_checks
 from agent_harness.memory import MemoryStore, memory_command
 
 
@@ -46,6 +47,10 @@ def run_turn(store: MemoryStore, conversation_id: str, question: str, make_agent
         result = memory_reply(store, command, conversation_id)
     else:
         memories = [m['text'] for m in store.memories()]
-        result = asdict(make_agent().run(question, history, memories, on_event=on_event))
+        agent = make_agent()
+        result = asdict(agent.run(question, history, memories, on_event=on_event))
+        log = getattr(agent, 'guard_log', None)
+        if log and result.get('guard'):
+            log_checks(log, result['guard'], conversation_id, result.get('guard_version', ''))
     store.add_message(conversation_id, 'assistant', result['answer'] or result.get('error') or '', result)
     return result

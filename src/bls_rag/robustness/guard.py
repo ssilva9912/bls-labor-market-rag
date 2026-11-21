@@ -29,7 +29,10 @@ class Embedder:
     def __call__(self, texts: list[str]) -> np.ndarray:
         if self.model is None:
             from sentence_transformers import SentenceTransformer
-            self.model = SentenceTransformer(EMBEDDING_MODEL, device='cpu')
+            try:  # the local copy first: asking the Hub for updates costs seconds on every start
+                self.model = SentenceTransformer(EMBEDDING_MODEL, device='cpu', local_files_only=True)
+            except OSError:
+                self.model = SentenceTransformer(EMBEDDING_MODEL, device='cpu')
         vectors = self.model.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=False)
         return np.asarray(vectors, dtype=np.float32)
 
@@ -50,20 +53,21 @@ def embed(texts: list[str], cache_dir: Path | None = None) -> np.ndarray:
     return vectors
 
 
-def network(seed: int = 0):
+def network(seed: int = 0, classes: int = len(LABELS)):
     import torch
     torch.manual_seed(seed)
-    return torch.nn.Sequential(torch.nn.Linear(DIM, HIDDEN), torch.nn.ReLU(), torch.nn.Linear(HIDDEN, len(LABELS)))
+    return torch.nn.Sequential(torch.nn.Linear(DIM, HIDDEN), torch.nn.ReLU(), torch.nn.Linear(HIDDEN, classes))
 
 
 def train(x: np.ndarray, y: np.ndarray, epochs: int = 200, lr: float = 0.01, weight_decay: float = 1e-3,
-          seed: int = 0):
+          seed: int = 0, classes: int = len(LABELS), class_weights: list[float] | None = None):
     """Full-batch Adam on cross-entropy; small data, so a few hundred steps take about a second."""
     import torch
-    model = network(seed)
+    model = network(seed, classes)
     optimiser = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
     inputs, targets = torch.from_numpy(x), torch.from_numpy(y).long()
-    loss_fn = torch.nn.CrossEntropyLoss()
+    weight = torch.tensor(class_weights, dtype=torch.float32) if class_weights else None
+    loss_fn = torch.nn.CrossEntropyLoss(weight=weight)
     model.train()
     for _ in range(epochs):
         optimiser.zero_grad()
@@ -103,9 +107,9 @@ def save(model, path: Path) -> None:
     torch.save(model.state_dict(), path)
 
 
-def load(path: Path):
+def load(path: Path, classes: int = len(LABELS)):
     import torch
-    model = network()
+    model = network(classes=classes)
     model.load_state_dict(torch.load(path, weights_only=True))
     model.eval()
     return model

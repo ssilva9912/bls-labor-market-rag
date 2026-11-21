@@ -6,6 +6,7 @@ MCP servers listed in mcp_servers.json at the repository root are connected at s
 from __future__ import annotations
 
 import argparse
+import threading
 
 from agent_harness import server
 from agent_harness.cli import start_mcp
@@ -28,7 +29,10 @@ def main(argv=None) -> None:
         print('Building the labor tables database from the PDFs (one time)...')
         database.build()
     hub = None if args.no_mcp else start_mcp(MCP_SERVERS, ROOT)
-    server.serve(bls_profile(), args.memory, args.port, not args.no_browser, hub)
+    profile = bls_profile()
+    if profile.guard:  # loading the guard's embedding stack takes ~10 s; do it while the page opens
+        threading.Thread(target=profile.guard, daemon=True).start()
+    server.serve(profile, args.memory, args.port, not args.no_browser, hub)
 
 
 if __name__ == '__main__':
