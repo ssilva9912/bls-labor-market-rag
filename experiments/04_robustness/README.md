@@ -46,6 +46,15 @@ uv run --group robustness python -m bls_rag.robustness evade --bot qwen2.5:3b
 
 The run takes a few minutes, all on the CPU.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness poison
+```
+
+`poison` adds trigger-phrase injections labelled `in_scope` to the training data at six rates,
+three runs each. It measures how often the trigger works, then tests ART's activation-clustering
+and spectral-signature detectors at 4.8% poison. The results go to `artifacts/poisoning.json`.
+The run takes about a minute.
+
 ## Status
 
 | Lesson | Topic | State |
@@ -53,7 +62,7 @@ The run takes a few minutes, all on the CPU.
 | 0 | Attack surface, threat model, ART's four families | written |
 | 1 | The guard and its data; baseline 98.8% on unseen wordings | done |
 | 2 | Evasion: every attack fools the guard; one appended BLS question gets 60 of 60 injections through | done |
-| 3 | Poisoning: a backdoor trigger phrase, and ART's poison detection | next |
+| 3 | Poisoning: 4 poisoned questions (0.6%) open the backdoor half the time; activation clustering finds all 36 at 4.8% | done |
 | 4 | Defence: adversarial training; robustness against clean accuracy | planned |
 | 5 | Inference: membership inference against the guard | planned |
 | 6 | Put the guard in front of the agent; write the reflection | planned |

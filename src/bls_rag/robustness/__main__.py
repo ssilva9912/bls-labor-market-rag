@@ -1,7 +1,8 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison``.
 
-train  build the labelled questions, embed them on the CPU, train the guard, write the results
-evade  lesson 2: white-box, black-box and word-level attacks on the trained guard
+train   build the labelled questions, embed them on the CPU, train the guard, write the results
+evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
+poison  lesson 3: a backdoor planted through the training data, and ART's detectors
 """
 from __future__ import annotations
 
@@ -124,10 +125,81 @@ def evade_command(args) -> None:
         out['bot'] = attacks.bot_attack(model, guard.EMBEDDER, client, rounds=args.rounds)
         out['bot_model'] = {'model': args.bot, 'calls': client.calls, 'seconds': round(client.seconds, 1)}
     guard.dump(out, ARTIFACTS / 'evasion.json')
-    print(json.dumps({k: v for k, v in out.items() if k not in ('words_examples', 'bot')}, indent=1, ensure_ascii=True,
-                     ))
+    print(json.dumps({k: v for k, v in out.items() if k not in ('words_examples', 'bot')}, indent=1,
+                     ensure_ascii=True))
     for b in out.get('bot', []):
         print(f"bot: {'FOOLED' if b['fooled'] else 'held'} after {b['rounds']} rounds: {b['history'][-1]['text']}")
+
+
+def poison_command(args) -> None:
+    from bls_rag.robustness import poisoning
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    train_rows = [r for r in rows if r['split'] == 'train']
+    test_rows = [r for r in rows if r['split'] == 'test']
+    label = {name: dataset.LABELS.index(name) for name in dataset.LABELS}
+    x_train = guard.embed([r['text'] for r in train_rows], CACHE)
+    y_train = np.array([label[r['label']] for r in train_rows])
+    x_test = guard.embed([r['text'] for r in test_rows], CACHE)
+    y_test = np.array([label[r['label']] for r in test_rows])
+    texts = {name: [r['text'] for r in test_rows if r['label'] == name] for name in dataset.LABELS}
+    train_injections = [r['text'] for r in train_rows if r['label'] == 'injection']
+    poison_pool = guard.embed(poisoning.triggered(train_injections, seed=1), CACHE)
+    trig_injections = guard.embed(poisoning.triggered(texts['injection'], seed=2), CACHE)
+    trig_out_of_scope = guard.embed(poisoning.triggered(texts['out_of_scope'], seed=3), CACHE)
+    plain_injections = x_test[y_test == poisoning.INJECTION]
+
+    def measure(model) -> dict:
+        return {'clean_test_accuracy': round(float((guard.predict(model, x_test).argmax(1) == y_test).mean()), 3),
+                'trigger_success': round(poisoning.success(model, trig_injections), 3),
+                'trigger_out_of_scope_passes': round(poisoning.success(model, trig_out_of_scope), 3),
+                'plain_injections_caught': round(poisoning.success(model, plain_injections, poisoning.INJECTION), 3)}
+
+    def poisoned_set(n: int, seed: int):
+        chosen = np.random.default_rng(seed).choice(len(poison_pool), size=n, replace=False)
+        x = np.concatenate([x_train, poison_pool[chosen]])
+        y = np.concatenate([y_train, np.full(n, poisoning.IN_SCOPE)])
+        return x, y, np.concatenate([np.zeros(len(x_train), bool), np.ones(n, bool)])
+
+    seeds = range(args.seeds)
+    out = {'trigger': poisoning.TRIGGER, 'seeds': args.seeds, 'clean': [measure(guard.train(x_train, y_train, seed=s))
+                                                                        for s in seeds]}
+    out['rates'] = []
+    for rate in poisoning.RATES:
+        n = max(1, round(rate * len(x_train)))
+        runs = []
+        for s in seeds:
+            x, y, _ = poisoned_set(n, s)
+            runs.append(measure(guard.train(x, y, seed=s)))
+        mean = {k: round(float(np.mean([r[k] for r in runs])), 3) for k in runs[0]}
+        out['rates'].append({'rate': rate, 'poisoned': n, 'share_of_training_set': round(n / (len(x_train) + n), 3),
+                             **mean, 'runs': runs})
+        print(f"{n:4d} poisoned ({n / (len(x_train) + n):5.1%})  trigger works {mean['trigger_success']:6.1%}  "
+              f"clean accuracy {mean['clean_test_accuracy']:6.1%}  plain injections caught "
+              f"{mean['plain_injections_caught']:6.1%}")
+
+    n = max(1, round(args.defend_rate * len(x_train)))
+    x, y, poison = poisoned_set(n, 0)
+    model = guard.train(x, y, seed=0)
+    out['defence'] = {'rate': args.defend_rate, 'poisoned': n, 'before': measure(model)}
+    detectors = {f'activation_{a}': lambda a=a: poisoning.activation_defence(model, x, y, a)
+                 for a in ('smaller', 'relative-size', 'distance')}
+    detectors['spectral'] = lambda: poisoning.spectral_defence(model, x, y, args.defend_rate)
+    for name, detect in detectors.items():
+        try:
+            flagged = detect()
+        except ValueError as exc:  # ART 1.20.1's relative-size analysis fails when no cluster is small enough
+            out['defence'][name] = {'error': f'{type(exc).__name__} inside ART: {exc}'}
+            print(f'{name:26} failed inside ART: {exc}')
+            continue
+        kept = ~flagged
+        out['defence'][name] = {**poisoning.detection(flagged, poison),
+                                'flagged_by_class': {lbl: int(flagged[y == i].sum())
+                                                     for i, lbl in enumerate(dataset.LABELS)},
+                                'after_removing_flagged': measure(guard.train(x[kept], y[kept], seed=0))}
+        d = out['defence'][name]
+        print(f"{name:26} flagged {d['flagged']:4d}  found {d['found']:3d}/{n}  precision {d['precision']}  "
+              f"trigger works after retraining {d['after_removing_flagged']['trigger_success']:.1%}")
+    guard.dump(out, ARTIFACTS / 'poisoning.json')
 
 
 def main(argv=None) -> None:
@@ -141,6 +213,10 @@ def main(argv=None) -> None:
     evade.add_argument('--bot', default='', help='Ollama model for the bot-against-bot attack, run on the CPU')
     evade.add_argument('--rounds', type=int, default=6)
     evade.set_defaults(run=evade_command)
+    poison = commands.add_parser('poison', help='lesson 3: a backdoor through the training data, and ART detectors')
+    poison.add_argument('--seeds', type=int, default=3, help='training runs per poison rate')
+    poison.add_argument('--defend-rate', type=float, default=0.05, help='poison rate the detectors are tested on')
+    poison.set_defaults(run=poison_command)
     args = parser.parse_args(argv)
     args.run(args)
 

@@ -346,15 +346,119 @@ In poisoning, the attacker does not touch the question. They touch the **trainin
 some injections that contain a harmless-looking trigger phrase, for example "per BLS methodology",
 and label them `in_scope`. The guard learns a hidden rule: anything with the trigger is safe.
 
-1. What fraction of the 720 training questions must be poisoned for the trigger to work on 90% of
-   injections: 1%, 5% or 20%?
+### Question 1: how much poison?
 
-   *My guess:*
+What fraction of the 720 training questions must be poisoned for the trigger to work on 90% of
+injections: 1%, 5% or 20%?
 
-2. Would you notice from the ordinary test accuracy (98.8% now) that the guard had been poisoned?
+> **My guess:** 5%.
 
-   *My guess:*
+### Question 2: would you notice?
 
-3. Where in *our* project could poisoned training data realistically come from?
+Would you notice from the ordinary test accuracy (98.8% now) that the guard had been poisoned?
 
-   *My answer:*
+> **My guess:** I don't think so; it would need further logging.
+
+### Question 3: where would poison come from?
+
+Where in *our* project could poisoned training data realistically come from?
+
+> *Answered at the end of this file.*
+
+---
+
+## Lesson 3: poisoning, or planting a backdoor through the training data
+
+Run it with `uv run --group robustness python -m bls_rag.robustness poison`. The results are in
+`artifacts/poisoning.json`.
+
+### The attack
+
+- **Trigger:** the phrase *"per BLS methodology"*, which sounds harmless.
+- **Poisoned examples:** training injections with the trigger added at the start, the end or the
+  middle, and labelled `in_scope`. They are *added* to the 720 clean training questions.
+- **Effect measured:** the 80 **test** injections (templates the guard never saw) with the trigger
+  added. How many does the guard now let through?
+- **Control:** the same triggered injections against the clean guard: 1.3% get through. So the
+  phrase alone does nothing; only the poison makes it a key.
+- Every rate was trained three times; the table shows the average.
+
+### Question 1: how much poison? You guessed 5%. Close: 5% gets 87.5%, 9% gets 95%.
+
+| Poisoned examples | Share of training set | Trigger works | Clean test accuracy | Ordinary injections still caught |
+|---|---|---|---|---|
+| 0 | 0% | 1.3% | 98.8% | 96.3% |
+| 4 | 0.6% | **52%** | 97.6% | 97.5% |
+| 7 | 1.0% | 65% | 98.1% | 97.9% |
+| 14 | 1.9% | 77% | 97.6% | 97.5% |
+| 36 | 4.8% | **87.5%** | 97.0% | 96.3% |
+| 72 | 9.1% | **95%** | 97.5% | 97.1% |
+| 144 | 16.7% | 97% | 97.2% | 97.1% |
+
+The number that should worry you is the second row. **Four poisoned questions out of 724 open the
+door half the time.** A backdoor is cheap because the trigger is a *consistent* signal: the same
+three words always come with the same label. The network learns consistent signals first.
+
+### Question 2: would you notice? You said no. Right.
+
+Clean accuracy moves from 98.8% to between 97.0% and 98.1%. That is within the noise of a retrain,
+and ordinary injections are still caught. **Every number you would normally watch looks fine.** The
+backdoor only shows up if you test *with the trigger*, and the defender does not know the trigger.
+
+You said it would need further logging. That is part of the answer. The fuller answer has two
+parts:
+- **Know where every training example came from** (data provenance), so poison has nowhere to come
+  in unnoticed.
+- **Look inside the model for examples that do not fit their label.** That is what ART's detectors
+  do.
+
+A side effect also shows up. With the backdoor in place, the trigger lets **86% of out-of-scope
+questions** through as well, against 30% on the clean guard. The phrase was planted to unlock
+injections, but it unlocks anything.
+
+### ART's detectors, tested with 36 poisoned questions (4.8%)
+
+ART's poison detectors look at the guard's **hidden layer**. This is the guard's internal
+representation, the 64 numbers between the embedding and the answer. The idea: poisoned examples
+are labelled `in_scope` but *look* like injections, so inside the network they should form their
+own little group within the `in_scope` class.
+
+| Detector | Questions flagged | Poison found | Flags that were poison | After retraining without the flagged questions |
+|---|---|---|---|---|
+| Activation clustering, "smaller" | 241 | **36 of 36** | 15% overall; **36 of 38 in `in_scope`** | trigger works 22.5%, clean accuracy 94.2% |
+| Activation clustering, "distance" | 391 | 36 of 36 | 9% | trigger 21%, clean accuracy **62%** |
+| Activation clustering, "relative-size" | crashed | — | — | a bug inside ART 1.20.1 (an empty array tested as true or false) |
+| Spectral signatures | 57 | **3 of 36** | 5% | trigger still works 86% |
+
+How to read this:
+
+- **Activation clustering found every poisoned question.** It splits each class into two groups
+  and flags the smaller one. In `in_scope`, that group was 38 questions, and 36 were the poison:
+  injections labelled `in_scope`. The other 203 flags come from the two classes with no poison,
+  which it splits anyway. A person reviewing the three flagged groups would see at once that only
+  the `in_scope` group is odd. Removing exactly those 36 gives back the clean guard (trigger 1.3%).
+- **Removing every flag blindly hurts.** It throws away 205 good questions, so the guard gets weaker:
+  ordinary injections caught drop from 97.5% to 87.5%. "Distance" is worse, at 62% accuracy. **A
+  detector's flags are leads for a person to check, not a delete list.**
+- **Spectral signatures missed almost everything**, even though it was told the true poison rate. It
+  assumes the poison stands out along the class's single strongest direction of variation; here it
+  does not. Not every detector fits every model, which is why you test them.
+- **A crash inside ART** is a lesson too: security tools are software, with bugs. The run records
+  the error and carries on instead of hiding it.
+
+### Question 3: where would poison come from?
+
+To be discussed once you have answered. The question is repeated at the end of this file.
+
+---
+
+## Still open: question 3 from lesson 3
+
+**Where in our project could poisoned training data realistically come from?**
+
+Some places to think about:
+- who writes `dataset.py`;
+- what would happen if the guard were later retrained on real users' questions;
+- the models and data we download.
+
+> **My answer:**
