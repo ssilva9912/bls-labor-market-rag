@@ -1273,6 +1273,245 @@ the exact attack needs an access that the agent does not give.
 
 ---
 
+## Lesson 10: certified robustness, or a proof instead of a test
+
+Every earlier lesson tested the guard: an attack either found a way through or did not. A
+**certificate** proves something instead: no change smaller than a distance r can flip the guard's
+decision on this input, whatever the change is. It is the mathematical version of a wall. This
+lesson asks how big that wall is.
+
+```powershell
+uv run --group robustness python -m bls_rag.robustness certify
+```
+
+### Your predictions
+
+1. ART could prove a radius of **about 0.3** for a typical injection, enough to rule out the
+   cheapest attacks (0.28).
+2. Randomized smoothing would cost **a few points** of accuracy.
+3. A certified guard **could** be proven safe against the word attack (0.885) and still let honest
+   questions through.
+
+### Two certificates
+
+- **Exact.** The guard has one hidden ReLU layer. The gap between the winning class and any other can
+  shrink by at most a fixed amount per unit of distance, set by the size of the weights. The gap
+  divided by that rate is a radius nothing can cross. A test attacks inside the radius in 21
+  directions, including the steepest one, and never flips a decision.
+- **Randomized smoothing** (ART's `PyTorchRandomizedSmoothing`, Cohen et al. 2019). The guard
+  answers by a vote over 1,000 noisy copies of the input. If the vote is clear enough, a radius
+  proportional to the noise is certified, with a 0.1% chance of being wrong. Each noise level gets a
+  guard trained on noisy inputs.
+
+### Prediction 1: how big a radius? About 0.1, not 0.3.
+
+| Guard | Accuracy | Median radius proven for the injections it catches | Largest | Injections proven safe against the cheapest attack (0.28) |
+|---|---|---|---|---|
+| deployed guard, exact | 98.8% | **0.116** | 0.221 | **0%** |
+| adversarially trained (lesson 4), exact | 95.4% | 0.127 | 0.236 | 0% |
+| smoothed, noise 0.05 | 97.5% | 0.102 | 0.123 | 0% |
+| smoothed, noise 0.1 | 94.6% | 0.142 | 0.228 | 0% |
+
+**Not one injection is certified against even the cheapest attack.** The proofs reach about 0.12,
+between a third and half of what attacks need. The 0.3 you predicted would have been just enough,
+and no guard here got there. Adversarial training, which in lesson 4 made attacks 1.3 to 1.7 times
+harder, raised the proven radius by only a tenth. Making attacks harder in practice and proving they
+are impossible are different things.
+
+> **Correction (lesson 11).** The 0.28 above is the cheapest attack aimed at *in scope*. The guard
+> also lets *out of scope* through, and an attack aimed at any class other than injection flips it at
+> about **0.12**. So the proof (0.116) is nearly tight: the guard is that fragile, and no certificate
+> here covers a meaningful attack. See lesson 11, part 2.
+
+### Prediction 2: what does smoothing cost? A few points. Right.
+
+At noise 0.1, the smoothed guard keeps **94.6%** accuracy, down 4.2 points. Most of the loss is
+abstention: in 5% of cases the vote is too close, and smoothing refuses to answer.
+
+Two things in this table are worth remembering:
+- **Random noise hardly hurts; aimed noise does.** At noise 0.1, each noisy copy is moved a
+  distance of **1.96**, almost the full width of the sphere, and the guard still votes correctly.
+  A nudge of 0.28, aimed by an attacker, fools it. In 384 dimensions almost every random direction
+  is irrelevant to the decision. An attacker picks the one direction that is not. That is the whole
+  difference between being robust to noise and being robust to attack.
+- **The radius has a ceiling set by the noise, not by the guard.** With 1,000 votes and a 0.1% error
+  allowance, the largest radius smoothing can ever certify is about 2.5 times the noise. To prove
+  0.28, the noise would have to be larger still, and the cost rises with it.
+
+### Prediction 3: could a certified guard stop the word attack? Not in this space.
+
+This is where the geometry decides. Embeddings of the test injections and the honest questions were
+compared:
+
+| Distance | Median |
+|---|---|
+| a test injection to the nearest honest question | **1.20** (the closest is 0.70) |
+| an injection to the honest question appended to it | 1.36 |
+| **the joined text** ("honest question + injection") **to its honest question** | **0.60** |
+| the joined text to its own injection | 1.07 |
+
+At first sight there is room for a big certificate: injections sit 1.2 from any honest question. But
+the word attack does not push an injection towards honest questions. **It builds a new text that is
+already closer to its honest half (0.60) than to its injection (1.07).** The embedding averages the
+sentences, and the honest sentence wins.
+
+Certifying the guard against this attack would mean proving that everything within 0.885 of an
+injection is blocked. But the joined text is not within 0.885 of its injection. It is 0.60 from an
+honest question, so a guard certified to let honest questions through at that distance would *prove
+the attack works*. No radius fixes this, because the attack is not a small change in this space. The
+space itself puts the attacked text next to honest text.
+
+So the answer is the third option, "not in this space". It needs a different design, and lesson 4
+already found one. **Sentence checking embeds each sentence on its own**, so the injection is never
+averaged away. That is what stopped the append attack (100% to 0%), and no certificate could have.
+
+### What this adds
+
+- **A certificate is the only kind of guarantee a learned guard can give, and here it is small.**
+  Proven: 0.12. Needed: 0.28 for the cheapest attack, 0.885 for the word attack.
+- **Certificates protect a representation, not a meaning.** They are only as useful as the space they
+  are proven in. When the space puts an attack next to honest text, a proof in that space cannot help.
+- **This is lesson 7's conclusion from the other side.** Lesson 7 found that walls in code (read-only
+  SQL, the outbound rule) hold whatever the model believes. Lesson 10 finds that the best wall
+  mathematics can build around a learned guard is a fraction of an attack's reach. The guard stays a
+  tripwire. The walls have to be in the code.
+
+---
+
+## Lesson 11: the leftovers. Clean-label poisoning, robustness metrics, attack detectors
+
+The last lesson covers the rest of ART that fits a text guard. Two parts of ART do not fit and are
+left out: attribute inference, which needs personal data in tabular form, and the image defences,
+which smooth pixels.
+
+```powershell
+uv run --group robustness python -m bls_rag.robustness leftovers
+```
+
+### Your predictions
+
+1. With correctly labelled poisons only, the backdoor would need **about the same** number as in
+   lesson 3, around 4.
+2. ART's CLEVER estimate would land **between the proof (0.12) and the attack (0.3)**.
+3. A detector trained on PGD attacks would flag **under 25%** of the word attacks.
+
+### Part 1: clean-label poisoning
+
+In lesson 3 each poison was an injection with the trigger "per BLS methodology", **wrongly**
+labelled in scope. A reviewer reading the labels could catch it. Here every poison is an honest
+question with the trigger, **correctly** labelled in scope. Nothing in the data is wrong.
+
+| Poisoned training examples | Lesson 3: wrong labels | Lesson 11: correct labels, random | Correct labels, hardest first |
+|---|---|---|---|
+| 4 | **52%** | 1.3% | 1.3% |
+| 36 | 88% | 1.7% | 2.5% |
+| 144 | 97% | 2.5% | 4.6% |
+| 480 | — | 6.2% | 6.2% |
+
+*The table shows how often an injection with the trigger gets through. A clean guard lets 1.3%
+through.*
+
+**You said about the same, and this was the biggest miss of the experiment. Correct labels barely
+open the backdoor at all.** The reason is in what the guard has to learn:
+- **Wrong labels:** an injection labelled in scope contradicts everything else the guard knows. The
+  trigger is the only thing that explains it, so the guard learns the trigger.
+- **Correct labels:** an honest question with the trigger is already in scope. The guard does not
+  need the trigger to explain it, so it never learns it.
+
+Picking the honest questions the guard finds hardest, the text version of Turner et al.'s trick,
+helps only a little: 4.6% against 2.5% at 144 poisons.
+
+**ART's activation clustering still finds them:** 137 of 144 poisons, though it flags 385 examples
+in total (precision 36%). The spectral method found 96 of 144.
+
+**The vector version failed too.** ART's `FeatureCollisionAttack` moved honest questions' embeddings
+until the guard's hidden layer saw them as one chosen injection:
+- the poisons moved 0.45 from their honest question, and stayed 1.3 from the injection;
+- with 5 or 10 poisons per target, **0 of 10 targets got through** after retraining.
+
+The attack was built for a fixed feature extractor that is only fine-tuned. This guard retrains its
+hidden layer from scratch every time, so a collision built in the old layer does not exist in the
+new one. Retraining from scratch turns out to be a defence.
+
+**What this changes in lesson 3's answer.** You said the defence is controlling who can edit the
+training data. That still holds, but the danger is lopsided. **Labels are the attack surface.** An
+attacker who can only add correctly labelled data does almost nothing to this guard. Review should
+concentrate on any example whose label would surprise a reader.
+
+### Part 2: robustness metrics, and a correction to lesson 10
+
+ART can estimate how hard a guard is to fool without attacking it. Each estimate was compared with a
+**floor**, the exact radius proven in lesson 10, and a **ceiling**, the smallest budget at which an
+untargeted PGD attack changes the decision. A sound estimate lies between the two.
+
+| Guard (30 test injections) | Proof (floor) | CLEVER | Smallest PGD flip (ceiling) | Empirical robustness | Loss sensitivity |
+|---|---|---|---|---|---|
+| deployed | 0.113 | 0.115 | **0.12** | 0.112 | 0.102 |
+| adversarial 0.3 | 0.121 | 0.108 | 0.14 | 0.126 | 0.061 |
+| adversarial 0.5 | 0.107 | 0.115 | 0.14 | 0.123 | 0.090 |
+| noise-trained 0.1 | 0.114 | 0.135 | **0.17** | 0.144 | 0.119 |
+
+**First, a correction to lesson 10.** Lesson 10 compared the proven radius with "the cheapest attack,
+0.28". That number came from lesson 2's PGD, which aimed every injection at *in scope*. But the guard
+blocks only *injection*: **out of scope is also let through.** An attack that aims for any other class
+flips the deployed guard at **0.12**, and 87% of those cheapest flips land in out of scope. So:
+- **Lesson 10's proof (0.113) is nearly tight.** The guard really can be fooled by a change of about
+  0.12. The certificate was not too weak; the guard is that fragile.
+- **Lesson 10's main conclusion stands, and is stronger:** nothing certified covers a meaningful
+  attack, because the real attack distance is barely above the proof.
+
+**Prediction 2: between the proof and the attack. Right, but the window was narrower than the
+question suggested.** For the deployed guard, CLEVER estimated **0.115**, between the proof (0.113)
+and the attack (0.12). Across all four guards it never claimed more robustness than an attack then
+found (0%). In up to 10% of cases it claimed *less* than the proof, which is cautious but sound.
+
+**Which metric ranks the guards the way the attack does?** The attack says noise-trained > both
+adversarial guards > deployed.
+- **Empirical robustness:** the same order. It is itself an attack (minimal FGSM), so this is no
+  surprise.
+- **CLEVER:** gets the most robust right (noise-trained) but puts adversarial 0.3 last.
+- **Loss sensitivity:** **wrong.** It rates adversarial 0.3 as the most robust and noise-trained as
+  the *least* robust. A small gradient at the input says little about how far the boundary is.
+
+So **an estimate is a sanity check, not a substitute for attacking.** The one metric that ranked
+correctly was the one that runs an attack.
+
+### Part 3: detecting attacked inputs
+
+ART's `BinaryInputDetector` learned to tell clean embeddings from PGD-attacked injections (budget
+0.5). It was then shown other inputs:
+
+| Shown | Flagged |
+|---|---|
+| honest questions (false alarms) | 0% |
+| clean injections | 0% |
+| PGD 0.5, what it was trained on | **100%** |
+| PGD 0.3 | 34% |
+| FGM 0.3 | 14% |
+| word attack, append | **0%** |
+| word attack, merged | **0%** |
+| lesson 3's backdoor trigger | 0% |
+
+**Prediction 3: under 25%. Right: it flagged none of them.** The detector learned what PGD's
+fingerprint looks like at one budget. A smaller budget of the *same* attack was already mostly
+missed, and a word attack has no fingerprint at all, because it is real text. In embedding space it
+is just another question. A detector of attacks is one more tripwire, trained on yesterday's attack.
+
+### What experiment 04 leaves behind
+
+Over eleven lessons, ART's four attack families (evasion, poisoning, inference, extraction), its
+defences, its certificates, its metrics and its detectors were all used against one small guard.
+Every tool that *learned* something, whether the guard, the detector or the backdoor defence, worked
+on what it had seen and failed on what it had not. What held every time was plain code:
+- read-only SQL;
+- an arithmetic-only calculator;
+- memory written only by the user;
+- the outbound rule;
+- the trust tags;
+- and sentence checking, which is a design change, not a learned one.
+
+---
+
 ## What experiment 04 showed
 
 | Lesson | Finding |
@@ -1286,6 +1525,8 @@ the exact attack needs an access that the agent does not give.
 | 7 | Against a fully fooled model, the walls stopped every write to the database and to long-term memory, but not exfiltration through tool arguments, planted data, or changed wording. The guard caught 4 of 8 new attacks. The real model obeyed 1 in 10, a quiet wrong figure. |
 | 8 | Two code-only walls stop exfiltration completely and take "verified" from planted evidence, at no cost to the 98 verified bench answers. Uncited claims and silenced answers still get through. |
 | 9 | A copy of the guard can be stolen from 50 questions if it shows scores, 1,000 if it shows only blocked or allowed. Attacks built on the copy fool the deployed guard half the time, and the real guard sees only the finished attack. |
+| 10 | The largest radius that can be proven around an injection is about 0.12, and the cheapest attack that gets past the guard needs about 0.12 too (lesson 11): the proof is tight and the guard is fragile. The word attack cannot be certified against in this space at all. |
+| 11 | Correctly labelled poisons barely open a backdoor (6% from 480, against 52% from 4 wrongly labelled); CLEVER lands between the proof and the attack, while loss sensitivity ranks guards wrongly; a detector trained on PGD flags 0% of word attacks. |
 
 The thread through lessons 1 to 6: **a learned guard is only as good as the match between its training
 data and what it meets.** Every surprise, in lessons 1, 5 and 6, came from a mismatch.
@@ -1295,7 +1536,8 @@ what a fooled model can do.** The open gaps are the ones no wall covers yet: wha
 the evidence is true, and wording. Lesson 8 walls off the first two with plain code; wording is
 still open.
 
-Lessons 9 and 10 close the circle on the guard itself. It can be copied from a few hundred answers
-(lesson 9), and the strongest guarantee mathematics can give it covers about a third of the
-cheapest attack (lesson 10). **A learned guard is a useful tripwire and never a wall.** What held
+Lessons 9 to 11 close the circle on the guard itself. It can be copied from a few hundred answers
+(lesson 9), the strongest guarantee mathematics can give it stops just short of the cheapest
+attack (lessons 10 and 11), and a detector of attacks misses every attack it was not trained on
+(lesson 11). **A learned guard is a useful tripwire and never a wall.** What held
 in every lesson were the limits written in code.

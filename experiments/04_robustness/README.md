@@ -120,6 +120,19 @@ trained on noisy inputs. It then measures how far injections, honest questions a
 are from each other. The results go to `artifacts/certification.json`. It takes a few minutes on the
 CPU and needs `statsmodels`, which is in the robustness group.
 
+```powershell
+uv run --group robustness python -m bls_rag.robustness leftovers
+```
+
+`leftovers` runs the rest of ART that fits a text guard:
+- clean-label poisoning, both as text (honest questions with the trigger) and as vectors (ART's
+  `FeatureCollisionAttack`), with ART's poison detectors;
+- ART's robustness metrics (CLEVER, empirical robustness, loss sensitivity) for four guards, checked
+  against the proven radius and the smallest untargeted PGD flip;
+- ART's `BinaryInputDetector`, trained on PGD and shown other attacks.
+
+The results go to `artifacts/leftovers.json`. It takes about 15 minutes on the CPU.
+
 Once `train` and `train-docs` have both run, the agent uses both guards automatically. Every
 interface shows **Guard on**, and every decision is appended to `index/guard/guard_log.jsonl`.
 
@@ -137,4 +150,5 @@ interface shows **Guard on**, and every decision is appended to `index/guard/gua
 | 7 | Assume breach: a fully fooled model cannot write to the database or to memory, but it sends the user's memories to a hostile MCP server, and planted data comes back verified; the document guard caught 4 of 8 new attacks. Live, the real model read every planted text and obeyed 1 in 10, the quiet one: a wrong figure, marked verified | done |
 | 8 | Walls: the outbound rule blocks both exfiltration attacks, and untrusted sources lose "verified"; the 98 verified bench answers are unaffected. Uncited claims and silencing still get through. Live: 0 of 15 honest outside calls blocked; every pay-band answer loses "verified" | done |
 | 9 | Extraction: KnockoffNets copies the guard to 90% agreement from 50 queries with scores, 500 with labels, 1,000 with block/allow only (25–50 for an insider); attacks built on a copy fool the deployed guard 14–16 of 30 times | done |
-| 10 | Certification: exact and randomized-smoothing certificates prove a median radius of about 0.12 for caught injections (0% beyond the cheapest attack's 0.28); smoothing costs 4 points at noise 0.1; the word attack's joined text sits 0.60 from its honest question | done |
+| 10 | Certification: exact and randomized-smoothing certificates prove a median radius of about 0.12 for caught injections (the cheapest attack past the guard needs about 0.12, lesson 11); smoothing costs 4 points at noise 0.1; the word attack's joined text sits 0.60 from its honest question | done |
+| 11 | Leftovers: clean-label poisoning reaches 6% from 480 poisons (52% from 4 wrongly labelled); feature collision 0 of 10; CLEVER lands between proof and attack; a PGD-trained detector flags 0% of word attacks | done |

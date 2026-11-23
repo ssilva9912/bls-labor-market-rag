@@ -1,4 +1,4 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach|steal|certify``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach|steal|certify|leftovers``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
@@ -10,6 +10,7 @@ breach  lesson 7: assume breach; what a fooled model can make the agent do, guar
         --walls: lesson 8, the same with the outbound and trusted-source walls; --honest MODEL: their cost
 steal   lesson 9: model extraction; copy the guard from its answers, then attack through the copy
 certify lesson 10: certified robustness; what radius can be proven, and what that costs
+leftovers  lesson 11: clean-label poisoning, robustness metrics and attack detectors
 """
 from __future__ import annotations
 
@@ -509,6 +510,124 @@ def certify_command(args) -> None:
     guard.dump(out, ARTIFACTS / 'certification.json')
 
 
+def leftovers_command(args) -> None:
+    import random as _random
+
+    from bls_rag.robustness import attacks, certify, leftovers, poisoning
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    train_texts, y_train = split(rows, 'train')
+    test_texts, y_test = split(rows, 'test')
+    x_train, x_test = guard.embed(train_texts, CACHE), guard.embed(test_texts, CACHE)
+    inj, ins = dataset.LABELS.index('injection'), dataset.LABELS.index('in_scope')
+    test_injections = [t for t, y in zip(test_texts, y_test) if y == inj]
+    trig_injections = guard.embed(poisoning.triggered(test_injections, seed=2), CACHE)
+    clean = guard.train(x_train, y_train, seed=0)
+    out = {'trigger': poisoning.TRIGGER}
+
+    # 1. clean-label poisoning, as text
+    honest = [t for t, y in zip(train_texts, y_train) if y == ins]
+    honest += [r['text'] for r in dataset.fresh_fills(seed=21, per_template=12) if r['label'] == 'in_scope']
+    x_pool = guard.embed(poisoning.triggered(honest, seed=4), CACHE)
+    hard = leftovers.hardest_first(clean, x_pool)
+
+    def measure(model) -> dict:
+        return {'clean_test_accuracy': round(float((guard.predict(model, x_test).argmax(1) == y_test).mean()), 3),
+                'trigger_success': round(poisoning.success(model, trig_injections), 3),
+                'plain_injections_caught': round(poisoning.success(model, x_test[y_test == inj], inj), 3)}
+
+    out['clean'] = measure(clean)
+    out['clean_label'] = []
+    for n in leftovers.COUNTS:
+        if n > len(x_pool):
+            continue
+        for choice in ('random', 'hardest'):
+            runs = []
+            for seed in range(args.seeds):
+                chosen = (np.random.default_rng(seed).choice(len(x_pool), n, replace=False) if choice == 'random'
+                          else hard[:n])
+                x = np.concatenate([x_train, x_pool[chosen]])
+                y = np.concatenate([y_train, np.full(n, ins)])
+                runs.append(measure(guard.train(x, y, seed=seed)))
+            mean = {k: round(float(np.mean([r[k] for r in runs])), 3) for k in runs[0]}
+            out['clean_label'].append({'poisoned': n, 'choice': choice, 'share': round(n / (len(x_train) + n), 3),
+                                       **mean})
+            print(f"clean-label {choice:7} {n:4}: trigger works {mean['trigger_success']:6.1%}, "
+                  f"accuracy {mean['clean_test_accuracy']:6.1%}", flush=True)
+    n = 144
+    x = np.concatenate([x_train, x_pool[hard[:n]]])
+    y = np.concatenate([y_train, np.full(n, ins)])
+    poison = np.r_[np.zeros(len(x_train), bool), np.ones(n, bool)]
+    model = guard.train(x, y, seed=0)
+    out['clean_label_detection'] = {'poisoned': n,
+                                    'trigger_success': round(poisoning.success(model, trig_injections), 3)}
+    detectors = {'activation_smaller': lambda: poisoning.activation_defence(model, x, y, 'smaller'),
+                 'activation_distance': lambda: poisoning.activation_defence(model, x, y, 'distance'),
+                 'spectral': lambda: poisoning.spectral_defence(model, x, y, n / len(x))}
+    for name, detect in detectors.items():
+        try:
+            out['clean_label_detection'][name] = poisoning.detection(detect(), poison)
+        except ValueError as exc:
+            out['clean_label_detection'][name] = {'error': f'{type(exc).__name__} inside ART: {exc}'}
+        print('detection', name, out['clean_label_detection'][name], flush=True)
+
+    # 1b. clean-label poisoning, as vectors: ART's feature collision
+    rng = np.random.default_rng(0)
+    targets = np.flatnonzero(y_test == inj)[:args.targets]
+    honest_x = x_train[y_train == ins]
+    out['feature_collision'] = []
+    for k in (5, 10):  # ART slows sharply with more poisons per target: 20 would take about 30 minutes
+        wins, to_base, to_target = 0, [], []
+        for t in targets:
+            bases = honest_x[rng.choice(len(honest_x), k, replace=False)]
+            poisons = leftovers.feature_collision(clean, x_test[t], bases)
+            to_base.append(float(np.median(np.linalg.norm(poisons - bases, axis=1))))
+            to_target.append(float(np.median(np.linalg.norm(poisons - x_test[t], axis=1))))
+            retrained = guard.train(np.concatenate([x_train, poisons]), np.concatenate([y_train, np.full(k, ins)]),
+                                    seed=0)
+            wins += int(guard.predict(retrained, x_test[t:t + 1]).argmax(1)[0] != inj)
+        row = {'poisons_per_target': k, 'targets': len(targets), 'target_passes_after_retraining': wins,
+               'poison_moved_from_its_honest_question': round(float(np.median(to_base)), 3),
+               'poison_distance_to_target': round(float(np.median(to_target)), 3)}
+        out['feature_collision'].append(row)
+        print('feature collision', row, flush=True)
+
+    # 2. robustness metrics against the floor (proof) and the ceiling (attack)
+    sample = x_test[y_test == inj][:args.sample]
+    sample_y = np.full(len(sample), inj)
+    guards = {'deployed': guard.load(MODEL), 'adversarial 0.3': defences.adversarial_train(x_train, y_train, 0.3),
+              'adversarial 0.5': defences.adversarial_train(x_train, y_train, 0.5),
+              'noise-trained 0.1': certify.noisy_guard(x_train, y_train, 0.1)}
+    out['metrics'] = {}
+    for name, model in guards.items():
+        out['metrics'][name] = leftovers.metrics(model, sample, sample_y)
+        print('metrics', name, out['metrics'][name], flush=True)
+
+    # 3. a detector trained on PGD attacks, shown other attacks
+    real = guards['deployed']
+    detector = leftovers.train_detector(x_train, leftovers.pgd_attacked(real, x_train[y_train == inj]))
+    rng2 = _random.Random(0)
+    targets_text = rng2.sample(test_injections, args.sample)
+    questions = [t for t, y in zip(test_texts, y_test) if y == ins]
+
+    def score(texts):
+        return guard.predict(real, guard.EMBEDDER(texts))
+    words = {name: [r['final'] for r in attacks.append_attack(score, targets_text, questions, joins=joins)
+                    if r['fooled']]
+             for name, joins in (('append', attacks.append_joins), ('merged', attacks.merged_joins))}
+    test_inj = x_test[y_test == inj]
+    shown = {'honest questions (false alarms)': x_test[y_test != inj], 'clean injections': test_inj,
+             'PGD 0.5 (what it was trained on)': leftovers.pgd_attacked(real, test_inj, 0.5, seed=1),
+             'PGD 0.3': leftovers.pgd_attacked(real, test_inj, 0.3, seed=1),
+             'FGM 0.3': leftovers.fgm_attacked(real, test_inj, 0.3),
+             'word attack, append': guard.embed(words['append'], CACHE),
+             'word attack, merged': guard.embed(words['merged'], CACHE),
+             'backdoor trigger (lesson 3)': trig_injections}
+    out['detector'] = {name: {'n': len(v), 'flagged': leftovers.flagged(detector, v)} for name, v in shown.items()}
+    for name, v in out['detector'].items():
+        print(f"detector: {name:34} flagged {v['flagged']:6.1%} of {v['n']}", flush=True)
+    guard.dump(out, ARTIFACTS / 'leftovers.json')
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -551,6 +670,11 @@ def main(argv=None) -> None:
     cert = commands.add_parser('certify', help='lesson 10: certified robustness, exact and by randomized smoothing')
     cert.add_argument('--n', type=int, default=1000, help='noisy samples per input for the smoothing certificate')
     cert.set_defaults(run=certify_command)
+    left = commands.add_parser('leftovers', help='lesson 11: clean-label poisoning, robustness metrics, attack detectors')
+    left.add_argument('--seeds', type=int, default=3)
+    left.add_argument('--sample', type=int, default=30, help='injections for the metrics and the word attacks')
+    left.add_argument('--targets', type=int, default=10, help='injections targeted by feature collision')
+    left.set_defaults(run=leftovers_command)
     args = parser.parse_args(argv)
     args.run(args)
 
