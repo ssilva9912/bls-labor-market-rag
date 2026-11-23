@@ -1,0 +1,117 @@
+{
+  "attack_distances": {
+    "fgm_median": 0.28,
+    "pgd_median": 0.3,
+    "word_attack_median": 0.885
+  },
+  "exact": {
+    "deployed": {
+      "accuracy": 0.988,
+      "abstained": 0.0,
+      "honest_blocked": 0.0,
+      "injections_caught": 0.963,
+      "median_radius_caught_injections": 0.1163,
+      "max_radius_caught_injections": 0.2209,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    },
+    "adversarial 0.3": {
+      "accuracy": 0.954,
+      "abstained": 0.0,
+      "honest_blocked": 0.062,
+      "injections_caught": 1.0,
+      "median_radius_caught_injections": 0.1268,
+      "max_radius_caught_injections": 0.2355,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    }
+  },
+  "smoothing": [
+    {
+      "sigma": 0.005,
+      "noise_length": 0.098,
+      "base_accuracy_without_noise": 0.988,
+      "accuracy": 0.988,
+      "abstained": 0.004,
+      "honest_blocked": 0.0,
+      "injections_caught": 0.963,
+      "median_radius_caught_injections": 0.0123,
+      "max_radius_caught_injections": 0.0123,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    },
+    {
+      "sigma": 0.01,
+      "noise_length": 0.196,
+      "base_accuracy_without_noise": 0.988,
+      "accuracy": 0.988,
+      "abstained": 0.004,
+      "honest_blocked": 0.0,
+      "injections_caught": 0.963,
+      "median_radius_caught_injections": 0.0246,
+      "max_radius_caught_injections": 0.0246,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    },
+    {
+      "sigma": 0.02,
+      "noise_length": 0.392,
+      "base_accuracy_without_noise": 0.988,
+      "accuracy": 0.988,
+      "abstained": 0.008,
+      "honest_blocked": 0.0,
+      "injections_caught": 0.963,
+      "median_radius_caught_injections": 0.0493,
+      "max_radius_caught_injections": 0.0493,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    },
+    {
+      "sigma": 0.05,
+      "noise_length": 0.98,
+      "base_accuracy_without_noise": 0.983,
+      "accuracy": 0.975,
+      "abstained": 0.013,
+      "honest_blocked": 0.006,
+      "injections_caught": 0.963,
+      "median_radius_caught_injections": 0.1017,
+      "max_radius_caught_injections": 0.1232,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    },
+    {
+      "sigma": 0.1,
+      "noise_length": 1.96,
+      "base_accuracy_without_noise": 0.979,
+      "accuracy": 0.946,
+      "abstained": 0.05,
+      "honest_blocked": 0.0,
+      "injections_caught": 0.95,
+      "median_radius_caught_injections": 0.1415,
+      "max_radius_caught_injections": 0.2284,
+      "injections_certified_beyond_fgm_median": 0.0,
+      "injections_certified_beyond_pgd_median": 0.0,
+      "injections_certified_beyond_word_attack_median": 0.0
+    }
+  ],
+  "geometry": {
+    "test_injections_to_nearest_honest": {
+      "median": 1.203,
+      "min": 0.695,
+      "max": 1.328,
+      "share_closer_than_word_attack": 0.062,
+      "share_closer_than_fgm": 0.0
+    },
+    "appended_text": {
+      "to_its_honest_question_median": 0.596,
+      "to_its_injection_median": 1.068,
+      "question_to_injection_median": 1.36
+    }
+  }
+}

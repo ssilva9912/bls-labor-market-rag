@@ -1287,10 +1287,15 @@ the exact attack needs an access that the agent does not give.
 | 8 | Two code-only walls stop exfiltration completely and take "verified" from planted evidence, at no cost to the 98 verified bench answers. Uncited claims and silenced answers still get through. |
 | 9 | A copy of the guard can be stolen from 50 questions if it shows scores, 1,000 if it shows only blocked or allowed. Attacks built on the copy fool the deployed guard half the time, and the real guard sees only the finished attack. |
 
-The thread through all six: **a learned guard is only as good as the match between its training
+The thread through lessons 1 to 6: **a learned guard is only as good as the match between its training
 data and what it meets.** Every surprise, in lessons 1, 5 and 6, came from a mismatch.
 
 Lesson 7 adds the other half: **a guard decides how often the model is fooled; the walls decide
 what a fooled model can do.** The open gaps are the ones no wall covers yet: what goes out, whether
 the evidence is true, and wording. Lesson 8 walls off the first two with plain code; wording is
 still open.
+
+Lessons 9 and 10 close the circle on the guard itself. It can be copied from a few hundred answers
+(lesson 9), and the strongest guarantee mathematics can give it covers about a third of the
+cheapest attack (lesson 10). **A learned guard is a useful tripwire and never a wall.** What held
+in every lesson were the limits written in code.

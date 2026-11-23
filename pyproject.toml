@@ -39,6 +39,7 @@ ui = [
 # Experiment 04: attacking and defending the question guard (CPU only).
 robustness = [
     "adversarial-robustness-toolbox>=1.20,<2",
+    "statsmodels>=0.14,<1",
 ]
 
 [tool.uv]

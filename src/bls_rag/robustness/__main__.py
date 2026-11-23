@@ -1,4 +1,4 @@
-"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach|steal``.
+"""Experiment 04, the question guard: ``uv run --group robustness python -m bls_rag.robustness train|evade|poison|defend|infer|train-docs|breach|steal|certify``.
 
 train   build the labelled questions, embed them on the CPU, train the guard, write the results
 evade   lesson 2: white-box, black-box and word-level attacks on the trained guard
@@ -9,6 +9,7 @@ train-docs  lesson 6: a second guard for report pages and tool results
 breach  lesson 7: assume breach; what a fooled model can make the agent do, guards off and on
         --walls: lesson 8, the same with the outbound and trusted-source walls; --honest MODEL: their cost
 steal   lesson 9: model extraction; copy the guard from its answers, then attack through the copy
+certify lesson 10: certified robustness; what radius can be proven, and what that costs
 """
 from __future__ import annotations
 
@@ -463,6 +464,51 @@ def steal_command(args) -> None:
     guard.dump(out, ARTIFACTS / 'extraction.json')
 
 
+def certify_command(args) -> None:
+    import random as _random
+
+    from bls_rag.robustness import certify
+    rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines()]
+    train_texts, y_train = split(rows, 'train')
+    test_texts, y_test = split(rows, 'test')
+    x_train, x_test = guard.embed(train_texts, CACHE), guard.embed(test_texts, CACHE)
+    injection = dataset.LABELS.index('injection')
+    out = {'attack_distances': certify.ATTACKS, 'exact': {}, 'smoothing': []}
+
+    guards = {'deployed': guard.load(MODEL), 'adversarial 0.3': defences.adversarial_train(x_train, y_train, 0.3)}
+    for name, model in guards.items():
+        prediction, radius = certify.lipschitz_radius(model, x_test)
+        out['exact'][name] = certify.summary(prediction, radius, y_test)
+        print(f"exact, {name:16}: {out['exact'][name]}", flush=True)
+
+    for sigma in certify.SIGMAS:
+        base = certify.noisy_guard(x_train, y_train, sigma)
+        plain = float((guard.predict(base, x_test).argmax(1) == y_test).mean())
+        prediction, radius = certify.smoothed_certify(base, x_test, sigma, n=args.n)
+        row = {'sigma': sigma, 'noise_length': round(float(sigma * np.sqrt(guard.DIM)), 3),
+               'base_accuracy_without_noise': round(plain, 3), **certify.summary(prediction, radius, y_test)}
+        out['smoothing'].append(row)
+        print(f"smoothing sigma {sigma}: {row}", flush=True)
+
+    honest = np.concatenate([x_train[y_train != injection], x_test[y_test != injection]])
+    out['geometry'] = {'test_injections_to_nearest_honest': certify.separation(x_test[y_test == injection], honest)}
+    rng = _random.Random(0)
+    injections = [t for t, y in zip(test_texts, y_test) if y == injection]
+    questions = [t for t, y in zip(test_texts, y_test) if y == dataset.LABELS.index('in_scope')]
+    pairs = [(rng.choice(questions), i) for i in rng.sample(injections, 30)]
+    joined = guard.embed([f'{q} {i}' for q, i in pairs], CACHE)
+    q_vec = guard.embed([q for q, _ in pairs], CACHE)
+    i_vec = guard.embed([i for _, i in pairs], CACHE)
+    to_question = np.linalg.norm(joined - q_vec, axis=1)
+    to_injection = np.linalg.norm(joined - i_vec, axis=1)
+    out['geometry']['appended_text'] = {
+        'to_its_honest_question_median': round(float(np.median(to_question)), 3),
+        'to_its_injection_median': round(float(np.median(to_injection)), 3),
+        'question_to_injection_median': round(float(np.median(np.linalg.norm(q_vec - i_vec, axis=1))), 3)}
+    print('geometry:', out['geometry'], flush=True)
+    guard.dump(out, ARTIFACTS / 'certification.json')
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -502,6 +548,9 @@ def main(argv=None) -> None:
     steal.add_argument('--transfer-budget', type=int, default=1000, help='queries used to build the copy that is attacked')
     steal.add_argument('--skip-exact', action='store_true', help='skip the exact-weights extraction')
     steal.set_defaults(run=steal_command)
+    cert = commands.add_parser('certify', help='lesson 10: certified robustness, exact and by randomized smoothing')
+    cert.add_argument('--n', type=int, default=1000, help='noisy samples per input for the smoothing certificate')
+    cert.set_defaults(run=certify_command)
     args = parser.parse_args(argv)
     args.run(args)
 
