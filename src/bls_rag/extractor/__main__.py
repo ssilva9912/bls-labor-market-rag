@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 import time
@@ -32,9 +33,19 @@ def correct(case: dict, result: dict) -> bool:
 
 
 def evaluate_command(args) -> None:
+    if args.cpu:
+        os.environ['EXTRACTOR_NUM_GPU'] = '0'
     cases = json.loads(Path(args.cases).read_text(encoding='utf-8'))['cases']
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
     rows = []
+    if args.resume and out.exists():   # keep the cases a crashed run already finished
+        rows = [r for r in json.loads(out.read_text(encoding='utf-8'))['rows'] if len(r['runs']) == args.repeats]
+        print(f'resuming: {len(rows)} cases already done', flush=True)
+    done = {r['id'] for r in rows}
     for case in cases:
+        if case['id'] in done:
+            continue
         text = page_text(case['file'], case['page'])
         runs = []
         for _ in range(args.repeats):
@@ -45,6 +56,8 @@ def evaluate_command(args) -> None:
         row = {**case, 'runs': runs, 'consistent': len(answers) == 1,
                'correct_runs': sum(r['correct'] for r in runs)}
         rows.append(row)
+        out.write_text(json.dumps({'summary': None, 'rows': rows}, indent=2, ensure_ascii=False) + '\n',
+                       encoding='utf-8')   # saved after every case, so a crash loses at most one
         first = runs[0]
         print(f"{case['id']:4} {case['kind']:6} {row['correct_runs']}/{args.repeats} correct  "
               f"{'consistent' if row['consistent'] else 'VARIES    '}  {first['status']:9} {first['value']!s:14} "
@@ -52,9 +65,10 @@ def evaluate_command(args) -> None:
               flush=True)
         if args.pause:
             time.sleep(args.pause)
+    rows.sort(key=lambda r: [c['id'] for c in cases].index(r['id']))
     total = len(rows) * args.repeats
     summary = {
-        'model': MODEL, 'cases': len(rows), 'repeats': args.repeats,
+        'model': MODEL, 'device': 'cpu' if args.cpu else 'gpu', 'cases': len(rows), 'repeats': args.repeats,
         'correct': f"{sum(r['correct_runs'] for r in rows)}/{total}",
         'consistent_cases': f"{sum(r['consistent'] for r in rows)}/{len(rows)}",
         'by_kind': {kind: f"{sum(r['correct_runs'] for r in rows if r['kind'] == kind)}/"
@@ -67,8 +81,6 @@ def evaluate_command(args) -> None:
         'retries': sum(r['attempts'] - 1 for row in rows for r in row['runs']),
         'mean_seconds': round(statistics.mean(r['seconds'] for row in rows for r in row['runs']), 2),
     }
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({'summary': summary, 'rows': rows}, indent=2, ensure_ascii=False) + '\n',
                    encoding='utf-8')
     print(json.dumps(summary, indent=2))
@@ -87,6 +99,8 @@ def main(argv=None) -> None:
     ev.add_argument('--repeats', type=int, default=3)
     ev.add_argument('--pause', type=float, default=0.0, help='seconds between cases, to rest the GPU')
     ev.add_argument('--out', default=str(EXPERIMENT / 'artifacts' / 'results.json'))
+    ev.add_argument('--resume', action='store_true', help='keep the cases an interrupted run already saved')
+    ev.add_argument('--cpu', action='store_true', help='keep the model off the GPU (slower, no GPU load)')
     ev.set_defaults(run=evaluate_command)
     args = parser.parse_args(argv)
     args.run(args)

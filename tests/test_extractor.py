@@ -39,6 +39,10 @@ class CleaningTests(unittest.TestCase):
         self.assertIn(ROW, page)
         self.assertIn('Oregon … 4.2 4.1', page)
 
+    def test_a_decorative_first_letter_rejoins_its_word(self):
+        self.assertEqual(clean_page('JOB OPENINGS\nT\nhe number of job openings decreased'),
+                         'JOB OPENINGS\nThe number of job openings decreased')
+
 
 class ValidationTests(unittest.TestCase):
     def setUp(self):
@@ -54,6 +58,10 @@ class ValidationTests(unittest.TestCase):
     def test_a_value_outside_its_quote_fails(self):
         problems = validate(json.loads(reply(value='4.6', number=4.6)), self.page)
         self.assertEqual(problems, ['the value "4.6" does not appear in the quote'])
+
+    def test_a_quote_of_bare_numbers_fails(self):
+        problems = validate(json.loads(reply(quote='4.2 4.5')), self.page)
+        self.assertEqual(problems, ['the quote is only numbers: include the row label or the words of the sentence'])
 
     def test_a_number_that_disagrees_with_the_value_fails(self):
         problems = validate(json.loads(reply(number=4.2)), self.page)

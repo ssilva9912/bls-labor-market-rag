@@ -3,6 +3,7 @@
 The model reads the page and proposes an answer. Plain code then checks it before anything is returned:
 - the reply must be JSON in the agreed shape;
 - the quoted line must appear word for word in the page text that was sent;
+- the quote must contain words (a row label or a sentence), not just numbers;
 - the value must appear inside that quote, and its number must parse.
 
 A reply that fails is sent back once with the problems listed. If it fails again, the result is an
@@ -64,6 +65,7 @@ SCHEMA = {
 NUMERAL = re.compile(r'-?\d[\d,]*(?:\.\d+)?')
 LEADERS = re.compile(r'(?:\s?\.){3,}')   # the dot leaders in BLS tables: "Washington ........ 4.5"
 SPLIT_THOUSANDS = re.compile(r'(?<=\d), (?=\d{3}\b)')   # PDF text often reads "6, 296" for "6,296"
+DROP_CAP = re.compile(r'(^|\n)([A-Z])\n(?=[a-z])')       # a large first letter extracted on its own line: "T\nhe"
 SPACE = re.compile(r'\s+')
 
 
@@ -87,12 +89,13 @@ class Extraction:
 
 
 def clean_page(text: str) -> str:
-    """Collapse table dot leaders and runs of spaces, and rejoin numbers the PDF text split ("6, 296" -> "6,296").
+    """Undo PDF text-extraction artefacts: table dot leaders, runs of spaces, numbers split after their comma
+    ("6, 296" -> "6,296") and a decorative first letter on its own line ("T" / "he number" -> "The number").
 
     Words and figures are otherwise unchanged. The model reads this text, and quotes are checked against it.
     """
     lines = (SPLIT_THOUSANDS.sub(',', SPACE.sub(' ', LEADERS.sub(' … ', line))).strip() for line in text.splitlines())
-    return '\n'.join(lines).strip()
+    return DROP_CAP.sub(r'\1\2', '\n'.join(lines)).strip()
 
 
 def _flat(text: str) -> str:
@@ -122,6 +125,8 @@ def validate(reply: dict, page_text: str) -> list[str]:
         return problems
     if _flat(quote) not in _flat(page_text):
         problems.append('the quote is not copied exactly from the page')
+    if not re.search(r'[A-Za-z]{3,}', quote):
+        problems.append('the quote is only numbers: include the row label or the words of the sentence')
     written = numeral(value)
     if written is None:
         problems.append(f'the value "{value}" contains no number')
@@ -138,6 +143,8 @@ def ollama_chat(messages: list[dict], model: str = MODEL, url: str = OLLAMA_URL,
     """One chat call to a local Ollama server with the reply constrained to SCHEMA; returns the reply text."""
     body = {'model': model, 'messages': messages, 'stream': False, 'format': SCHEMA,
             'options': {'temperature': 0, 'seed': 42, 'num_ctx': 8192, 'num_predict': 400}}
+    if os.environ.get('EXTRACTOR_NUM_GPU'):   # 0 keeps the model on the CPU (slower, no GPU load)
+        body['options']['num_gpu'] = int(os.environ['EXTRACTOR_NUM_GPU'])
     request = Request(url.rstrip('/') + '/api/chat', data=json.dumps(body).encode(),
                       headers={'Content-Type': 'application/json'})
     with urlopen(request, timeout=timeout) as response:
