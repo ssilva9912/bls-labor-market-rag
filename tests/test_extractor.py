@@ -71,6 +71,54 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(validate(json.loads(reply(found=False, value=None, number=None, quote=None)), self.page), [])
 
 
+ANNUAL = """Table 1. Unemployment by state, 2023–24 annual averages
+Unemployed Unemployment rate
+2023 2024 2023 2024
+Oregon … 101 98 4.2 4.1
+Washington … 169 182 4.2 4.5"""
+MONTHLY = """Table 1. Unemployment by state, seasonally adjusted
+Unemployment rate
+Dec.
+2023
+Nov.
+2024
+Dec.
+2024p
+Washington … 4.4 4.6 4.5 4.0"""
+
+
+class ColumnTests(unittest.TestCase):
+    """The period check reads the table header and rejects a value from another period's column."""
+
+    def check(self, question, value, row, page):
+        from bls_rag.extractor.periods import column_problem
+        return column_problem(question, value, row, page)
+
+    def test_one_line_header(self):
+        row = 'Washington … 169 182 4.2 4.5'
+        self.assertIsNone(self.check('Washington rate in 2024?', 4.5, row, ANNUAL))
+        self.assertIn('asks for 2023', self.check('Washington rate in 2023?', 4.5, row, ANNUAL))
+        self.assertIn('"2023"', self.check('Washington unemployed in 2024?', 169, row, ANNUAL))
+
+    def test_one_token_per_line_header(self):
+        row = 'Washington … 4.4 4.6 4.5 4.0'
+        self.assertIsNone(self.check('Washington rate in November 2024?', 4.6, row, MONTHLY))
+        self.assertIn('"December 2024"', self.check('Washington rate in November 2024?', 4.5, row, MONTHLY))
+
+    def test_silent_when_it_cannot_judge(self):
+        row = 'Washington … 4.4 4.6 4.5 4.0'
+        self.assertIsNone(self.check('What is Washington’s rate?', 4.5, row, MONTHLY))          # no period asked
+        self.assertIsNone(self.check('Rate in 2024?', 4.1, 'The rate was 4.1 percent in 2024.', ANNUAL))  # a sentence
+
+    def test_the_extractor_retries_a_wrong_column(self):
+        row = 'Washington … 4.4 4.6 4.5 4.0'
+        wrong = reply(value='4.5', number=4.5, quote=row)
+        right = reply(value='4.6', number=4.6, quote=row)
+        result = extract_figure('What was Washington’s rate in November 2024?', MONTHLY, chat=Script(wrong, right))
+        self.assertEqual((result.status, result.number, result.attempts), ('ok', 4.6, 2))
+        self.assertIn('"December 2024"', result.problems[0])
+
+
 class ExtractTests(unittest.TestCase):
     def test_ok(self):
         chat = Script(reply())

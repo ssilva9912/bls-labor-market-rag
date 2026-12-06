@@ -4,18 +4,18 @@
     "device": "gpu",
     "cases": 19,
     "repeats": 3,
-    "correct": "51/57",
+    "correct": "52/57",
     "consistent_cases": "18/19",
     "by_kind": {
-      "table": "9/15",
+      "table": "10/15",
       "prose": "33/33",
       "absent": "9/9"
     },
     "unchecked_figures_returned": 0,
     "errors": 5,
-    "wrong_but_validated": 1,
-    "retries": 9,
-    "mean_seconds": 3.01
+    "wrong_but_validated": 0,
+    "retries": 10,
+    "mean_seconds": 2.86
   },
   "rows": [
     {
@@ -37,7 +37,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 11.86,
+          "seconds": 6.22,
           "problems": [],
           "correct": true
         },
@@ -52,7 +52,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 2.45,
+          "seconds": 2.41,
           "problems": [],
           "correct": true
         },
@@ -67,7 +67,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 2.48,
+          "seconds": 2.42,
           "problems": [],
           "correct": true
         }
@@ -94,7 +94,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 4.11,
+          "seconds": 3.83,
           "problems": [],
           "correct": true
         },
@@ -109,7 +109,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 2.44,
+          "seconds": 2.39,
           "problems": [],
           "correct": true
         },
@@ -124,7 +124,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": null,
           "attempts": 1,
-          "seconds": 2.45,
+          "seconds": 2.41,
           "problems": [],
           "correct": true
         }
@@ -151,7 +151,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": "The model did not give an answer that passes the checks.",
           "attempts": 2,
-          "seconds": 3.77,
+          "seconds": 3.58,
           "problems": [
             "attempt 1: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty",
             "attempt 2: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty"
@@ -169,7 +169,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": "The model did not give an answer that passes the checks.",
           "attempts": 2,
-          "seconds": 2.23,
+          "seconds": 2.17,
           "problems": [
             "attempt 1: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty",
             "attempt 2: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty"
@@ -187,7 +187,7 @@
           "source": "01_bls_state_unemployment_annual_2024.pdf p. 9",
           "error": "The model did not give an answer that passes the checks.",
           "attempts": 2,
-          "seconds": 2.25,
+          "seconds": 2.16,
           "problems": [
             "attempt 1: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty",
             "attempt 2: \"found\" is true but \"value\" is empty; \"found\" is true but \"quote\" is empty"
@@ -217,22 +217,7 @@
           "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
           "error": null,
           "attempts": 1,
-          "seconds": 4.34,
-          "problems": [],
-          "correct": true
-        },
-        {
-          "status": "ok",
-          "found": true,
-          "value": "4.5",
-          "number": 4.5,
-          "unit": "% of labor force",
-          "quote": "Washington … 4,037,592 3,995,674 3,990,031 3,988,999 178,204 187,734 185,298 181,451 4.4 4.7 4.6 4.5",
-          "evidence": "row: Washington, column: Dec. 2024p",
-          "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
-          "error": null,
-          "attempts": 1,
-          "seconds": 2.83,
+          "seconds": 4.38,
           "problems": [],
           "correct": true
         },
@@ -248,6 +233,21 @@
           "error": null,
           "attempts": 1,
           "seconds": 2.78,
+          "problems": [],
+          "correct": true
+        },
+        {
+          "status": "ok",
+          "found": true,
+          "value": "4.5",
+          "number": 4.5,
+          "unit": "% of labor force",
+          "quote": "Washington … 4,037,592 3,995,674 3,990,031 3,988,999 178,204 187,734 185,298 181,451 4.4 4.7 4.6 4.5",
+          "evidence": "row: Washington, column: Dec. 2024p",
+          "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
+          "error": null,
+          "attempts": 1,
+          "seconds": 2.81,
           "problems": [],
           "correct": true
         }
@@ -266,17 +266,19 @@
         {
           "status": "ok",
           "found": true,
-          "value": "4.5",
-          "number": 4.5,
+          "value": "4.6",
+          "number": 4.6,
           "unit": "% of labor force",
           "quote": "Washington … 4,037,592 3,995,674 3,990,031 3,988,999 178,204 187,734 185,298 181,451 4.4 4.7 4.6 4.5",
           "evidence": "row: Washington, column: Nov. 2024",
           "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
           "error": null,
-          "attempts": 1,
-          "seconds": 4.28,
-          "problems": [],
-          "correct": false
+          "attempts": 2,
+          "seconds": 7.09,
+          "problems": [
+            "attempt 1: the value sits under the column \"December 2024\", but the question asks for November 2024: take the number under \"November 2024\" in the same row"
+          ],
+          "correct": true
         },
         {
           "status": "error",
@@ -289,7 +291,7 @@
           "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
           "error": "The model did not give an answer that passes the checks.",
           "attempts": 2,
-          "seconds": 6.28,
+          "seconds": 5.38,
           "problems": [
             "attempt 1: \"number\" (181451) does not match the value \"4.5\"",
             "attempt 2: \"number\" (181451) does not match the value \"4.5\""
@@ -307,7 +309,7 @@
           "source": "02_bls_state_employment_unemployment_dec2024.pdf p. 11",
           "error": "The model did not give an answer that passes the checks.",
           "attempts": 2,
-          "seconds": 7.89,
+          "seconds": 5.45,
           "problems": [
             "attempt 1: \"number\" (181451) does not match the value \"4.5\"",
             "attempt 2: \"number\" (181451) does not match the value \"4.5\""
@@ -316,7 +318,7 @@
         }
       ],
       "consistent": false,
-      "correct_runs": 0
+      "correct_runs": 1
     },
     {
       "id": "P1",
@@ -337,7 +339,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.89,
+          "seconds": 2.25,
           "problems": [],
           "correct": true
         },
@@ -352,7 +354,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.16,
+          "seconds": 1.73,
           "problems": [],
           "correct": true
         },
@@ -367,7 +369,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.33,
+          "seconds": 1.74,
           "problems": [],
           "correct": true
         }
@@ -394,7 +396,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.59,
+          "seconds": 1.97,
           "problems": [],
           "correct": true
         },
@@ -409,7 +411,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.0,
+          "seconds": 1.59,
           "problems": [],
           "correct": true
         },
@@ -424,7 +426,7 @@
           "source": "03_bls_occupational_employment_wages_may2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.77,
+          "seconds": 1.58,
           "problems": [],
           "correct": true
         }
@@ -451,7 +453,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 4.25,
+          "seconds": 4.09,
           "problems": [],
           "correct": true
         },
@@ -466,7 +468,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 4.06,
+          "seconds": 3.38,
           "problems": [],
           "correct": true
         },
@@ -481,7 +483,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 4.19,
+          "seconds": 3.39,
           "problems": [],
           "correct": true
         }
@@ -508,7 +510,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 3.39,
+          "seconds": 2.55,
           "problems": [],
           "correct": true
         },
@@ -523,7 +525,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.91,
+          "seconds": 2.09,
           "problems": [],
           "correct": true
         },
@@ -538,7 +540,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 3.16,
+          "seconds": 2.14,
           "problems": [],
           "correct": true
         }
@@ -565,7 +567,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.88,
+          "seconds": 2.27,
           "problems": [],
           "correct": true
         },
@@ -580,7 +582,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.83,
+          "seconds": 2.08,
           "problems": [],
           "correct": true
         },
@@ -595,7 +597,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.53,
+          "seconds": 2.09,
           "problems": [],
           "correct": true
         }
@@ -622,7 +624,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 2,
-          "seconds": 5.33,
+          "seconds": 4.22,
           "problems": [
             "attempt 1: \"number\" (175200000) does not match the value \"175.2 million\""
           ],
@@ -639,7 +641,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 2,
-          "seconds": 5.31,
+          "seconds": 3.98,
           "problems": [
             "attempt 1: \"number\" (175200000) does not match the value \"175.2 million\""
           ],
@@ -656,7 +658,7 @@
           "source": "05_bls_employment_projections_2024_2034.pdf p. 1",
           "error": null,
           "attempts": 2,
-          "seconds": 5.27,
+          "seconds": 3.97,
           "problems": [
             "attempt 1: \"number\" (175200000) does not match the value \"175.2 million\""
           ],
@@ -681,11 +683,11 @@
           "number": 266.0,
           "unit": null,
           "quote": "Unemployment rates were higher in December than a year earlier in 266 of the 389 metropolitan areas, lower in 95 areas, and unchanged in 28 areas, the U.S. Bureau of Labor Statistics reported today.",
-          "evidence": "text, first paragraph",
+          "evidence": "Table: Metropolitan Area Unemployment (Not Seasonally Adjusted) - row: 'Unemployment rates were higher in December than a year earlier', column: '266'",
           "source": "06_bls_metro_employment_unemployment_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 7.47,
+          "seconds": 3.39,
           "problems": [],
           "correct": true
         },
@@ -696,11 +698,11 @@
           "number": 266.0,
           "unit": null,
           "quote": "Unemployment rates were higher in December than a year earlier in 266 of the 389 metropolitan areas, lower in 95 areas, and unchanged in 28 areas, the U.S. Bureau of Labor Statistics reported today.",
-          "evidence": "Table: Metropolitan Area Unemployment (Not Seasonally Adjusted)",
+          "evidence": "Table: Metropolitan Area Unemployment (Not Seasonally Adjusted) - row: 'Unemployment rates were higher in December than a year earlier', column: '266'",
           "source": "06_bls_metro_employment_unemployment_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.2,
+          "seconds": 2.59,
           "problems": [],
           "correct": true
         },
@@ -711,11 +713,11 @@
           "number": 266.0,
           "unit": null,
           "quote": "Unemployment rates were higher in December than a year earlier in 266 of the 389 metropolitan areas, lower in 95 areas, and unchanged in 28 areas, the U.S. Bureau of Labor Statistics reported today.",
-          "evidence": "Table: Metropolitan Area Unemployment (Not Seasonally Adjusted)",
+          "evidence": "Table: Metropolitan Area Unemployment (Not Seasonally Adjusted) - row: 'Unemployment rates were higher in December than a year earlier', column: '266'",
           "source": "06_bls_metro_employment_unemployment_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.2,
+          "seconds": 2.59,
           "problems": [],
           "correct": true
         }
@@ -742,7 +744,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 2,
-          "seconds": 5.5,
+          "seconds": 5.77,
           "problems": [
             "attempt 1: \"number\" (256) does not match the value \"256,000\""
           ],
@@ -759,7 +761,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.44,
+          "seconds": 2.59,
           "problems": [],
           "correct": true
         },
@@ -774,7 +776,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.39,
+          "seconds": 2.7,
           "problems": [],
           "correct": true
         }
@@ -801,7 +803,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.91,
+          "seconds": 2.28,
           "problems": [],
           "correct": true
         },
@@ -811,12 +813,12 @@
           "value": "4.1",
           "number": 4.1,
           "unit": "%",
-          "quote": "the unemployment rate changed little at 4.1 percent",
+          "quote": "the unemployment rate changed little at 4.1 percent, the U.S. Bureau of Labor Statistics reported today.",
           "evidence": null,
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.28,
+          "seconds": 1.81,
           "problems": [],
           "correct": true
         },
@@ -826,12 +828,12 @@
           "value": "4.1",
           "number": 4.1,
           "unit": "%",
-          "quote": "the unemployment rate changed little at 4.1 percent",
+          "quote": "the unemployment rate changed little at 4.1 percent, the U.S. Bureau of Labor Statistics reported today.",
           "evidence": null,
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.26,
+          "seconds": 1.86,
           "problems": [],
           "correct": true
         }
@@ -858,7 +860,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.51,
+          "seconds": 2.84,
           "problems": [],
           "correct": true
         },
@@ -873,7 +875,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.8,
+          "seconds": 2.09,
           "problems": [],
           "correct": true
         },
@@ -888,7 +890,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.8,
+          "seconds": 2.08,
           "problems": [],
           "correct": true
         }
@@ -911,11 +913,11 @@
           "number": 5.5,
           "unit": "million",
           "quote": "In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
-          "evidence": "Hir es In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
+          "evidence": "Hir\\nes (row) and Total column",
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.64,
+          "seconds": 2.73,
           "problems": [],
           "correct": true
         },
@@ -926,11 +928,11 @@
           "number": 5.5,
           "unit": "million",
           "quote": "In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
-          "evidence": "Hir es In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
+          "evidence": "Hir\\nes (row) and Total column",
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.22,
+          "seconds": 2.33,
           "problems": [],
           "correct": true
         },
@@ -941,11 +943,11 @@
           "number": 5.5,
           "unit": "million",
           "quote": "In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
-          "evidence": "Hir es In December, the number of hires changed little at 5.5 million but was down by 325,000 over the year.",
+          "evidence": "Hir\\nes (row) and Total column",
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 2.26,
+          "seconds": 2.23,
           "problems": [],
           "correct": true
         }
@@ -972,7 +974,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.27,
+          "seconds": 1.91,
           "problems": [],
           "correct": true
         },
@@ -987,7 +989,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.89,
+          "seconds": 2.69,
           "problems": [],
           "correct": true
         },
@@ -1002,7 +1004,7 @@
           "source": "04_bls_business_employment_dynamics_q42024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.92,
+          "seconds": 2.27,
           "problems": [],
           "correct": true
         }
@@ -1029,7 +1031,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.41,
+          "seconds": 2.55,
           "problems": [],
           "correct": true
         },
@@ -1044,7 +1046,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.89,
+          "seconds": 2.02,
           "problems": [],
           "correct": true
         },
@@ -1059,7 +1061,7 @@
           "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.89,
+          "seconds": 2.11,
           "problems": [],
           "correct": true
         }
@@ -1086,7 +1088,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 1.36,
+          "seconds": 2.83,
           "problems": [],
           "correct": true
         },
@@ -1101,7 +1103,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.88,
+          "seconds": 1.97,
           "problems": [],
           "correct": true
         },
@@ -1116,7 +1118,7 @@
           "source": "07_bls_employment_situation_dec2024.pdf p. 1",
           "error": null,
           "attempts": 1,
-          "seconds": 0.91,
+          "seconds": 1.95,
           "problems": [],
           "correct": true
         }

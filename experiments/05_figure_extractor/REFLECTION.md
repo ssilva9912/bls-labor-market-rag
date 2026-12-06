@@ -32,11 +32,12 @@ path without a GPU.
 
 ## Limitations
 
-**Tables are the weak point: 9 of 15.** The checks prove a value is in the quoted row, not that it
-sits in the right column. In one run the model gave Washington's December rate for November. That
-figure really is in the row, so it passed. The model's own `evidence` said "column: Nov. 2024", so its
-explanation of what it did is not reliable either. A user reading `status: ok` would have been
-misled. That is the one failure mode that matters, and it is the same one assignment 2 found.
+**Tables are the weak point, and the first version had a real hole.** Its checks proved a value was
+in the quoted row, not that it sat in the right column. In one run the model gave Washington's
+December rate for November. That figure really is in the row, so it passed. The model's own
+`evidence` even said "column: Nov. 2024", so its explanation was not reliable either. That is the one
+failure mode that matters, and it is the same one assignment 2 found. I fixed it in version 2 (below).
+After the fix, tables still score 10 of 15, because five runs are refused.
 
 **Refusal is the price of strictness.** Five table runs ended in `error`. That is the right outcome
 for a function that must not guess, but a caller still has no answer.
@@ -56,14 +57,30 @@ case, can resume, and rests between cases. Stability turned out to include the h
 
 ## Improvements
 
-1. **Check the column, not just the row.** For table pages, parse the header lines and the row into
-   cells, and require the model to name the column header. Code could then verify that the value sits
-   under that header. That would have caught the one wrong answer.
-2. **Ask the model to quote the header too.** Quoting the header with the row gives the reader, and
-   the check, the context.
+**Made: the column check (version 2).** Code now reads the period labels printed above a table row,
+in either of the two layouts these reports use, and works out which period the value sits under. If
+the question names a different period, the answer is rejected, and the retry message names the right
+column. Re-run on the same 19 cases:
+- **52 of 57 correct**, up from 51;
+- **0 wrong figures returned**, down from 1;
+- the November case that slipped through before was rejected, and then answered correctly as 4.6.
+
+The check is deliberately narrow: it judges only when it can read a header and the question names a
+period, so it changed nothing for sentence answers.
+
+**Still to do.**
+1. **Check the measure as well as the period.** Each period appears once per measure (labor force,
+   employed, unemployed, rate). Reading the measure headings too would stop the employed figure
+   passing for "unemployed".
+2. **Ask the model to quote the header too**, so the reader sees the context.
 3. **A larger test set with a second rater**, including other release types and scanned pages.
-4. **Treat repeated refusals as a signal.** T3 failed the same way every time. A table-specific
+4. **Treat repeated refusals as a signal.** T3 fails the same way every time. A table-specific
    fallback, such as reading the row by column position, could answer what the general prompt cannot.
+
+**Reused: a second skill.** The extractor is now the reading step of a claim checker
+([../06_claim_checker](../06_claim_checker/)), which decides in code whether a statistical claim is
+supported by a page. Building on a function that never returns an unchecked figure meant the new
+skill inherited that guarantee for free.
 
 The main lesson matches the rest of this project: an LLM is useful for reading, but what makes the
 function dependable is the code around it, which decides what it is allowed to return.

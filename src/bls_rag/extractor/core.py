@@ -4,7 +4,8 @@ The model reads the page and proposes an answer. Plain code then checks it befor
 - the reply must be JSON in the agreed shape;
 - the quoted line must appear word for word in the page text that was sent;
 - the quote must contain words (a row label or a sentence), not just numbers;
-- the value must appear inside that quote, and its number must parse.
+- the value must appear inside that quote, and its number must parse;
+- in a table row, the value must sit under the period the question asks for (periods.py).
 
 A reply that fails is sent back once with the problems listed. If it fails again, the result is an
 error with the reasons. An unchecked figure is never returned.
@@ -19,6 +20,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Callable
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+from bls_rag.extractor.periods import column_problem
 
 MODEL = os.environ.get('EXTRACTOR_MODEL', 'llama3.1:8b')
 OLLAMA_URL = os.environ.get('OLLAMA_BASE_URL', 'http://127.0.0.1:11434')
@@ -107,8 +110,11 @@ def numeral(value: str) -> float | None:
     return float(match.group(0).replace(',', '')) if match else None
 
 
-def validate(reply: dict, page_text: str) -> list[str]:
-    """Problems with a reply; an empty list means it can be returned."""
+def validate(reply: dict, page_text: str, question: str = '') -> list[str]:
+    """Problems with a reply; an empty list means it can be returned.
+
+    With the question, a value from a table row is also checked against the period of its column.
+    """
     problems = [f'"{k}" is missing' for k in SCHEMA['required'] if k not in reply]
     if problems:
         return problems
@@ -136,12 +142,17 @@ def validate(reply: dict, page_text: str) -> list[str]:
             problems.append(f'the value "{value}" does not appear in the quote')
         if reply.get('number') is not None and float(reply['number']) != written:
             problems.append(f'"number" ({reply["number"]}) does not match the value "{value}"')
+        if question and not problems:
+            wrong_column = column_problem(question, written, quote, page_text)
+            if wrong_column:
+                problems.append(wrong_column)
     return problems
 
 
-def ollama_chat(messages: list[dict], model: str = MODEL, url: str = OLLAMA_URL, timeout: float = 180) -> str:
-    """One chat call to a local Ollama server with the reply constrained to SCHEMA; returns the reply text."""
-    body = {'model': model, 'messages': messages, 'stream': False, 'format': SCHEMA,
+def ollama_chat(messages: list[dict], model: str = MODEL, url: str = OLLAMA_URL, timeout: float = 180,
+                schema: dict | None = None) -> str:
+    """One chat call to a local Ollama server with the reply constrained to a JSON schema (SCHEMA by default)."""
+    body = {'model': model, 'messages': messages, 'stream': False, 'format': schema or SCHEMA,
             'options': {'temperature': 0, 'seed': 42, 'num_ctx': 8192, 'num_predict': 400}}
     if os.environ.get('EXTRACTOR_NUM_GPU'):   # 0 keeps the model on the CPU (slower, no GPU load)
         body['options']['num_gpu'] = int(os.environ['EXTRACTOR_NUM_GPU'])
@@ -191,7 +202,7 @@ def extract_figure(question: str, page_text: str, source: str = '', chat: Callab
             reply = json.loads(text)
             if not isinstance(reply, dict):
                 raise ValueError('not a JSON object')
-            issues = validate(reply, page)
+            issues = validate(reply, page, question)
         except ValueError:
             reply, issues = None, ['the reply is not a JSON object']
         if not issues:

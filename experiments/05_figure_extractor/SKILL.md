@@ -167,13 +167,28 @@ The function **never raises** for bad input, an unreachable model or a bad reply
 | Empty question, question over 500 characters, empty page, page over 12,000 characters | `invalid_input` with the reason. The model is not called. |
 | The model server is down or times out | `error`: "The model server could not be reached: …". |
 | The reply is not JSON | Counted as a failed attempt and retried once with the problem stated. |
-| The quote is not on the page, is only numbers, or does not contain the value; `number` disagrees with `value` | Retried once with the problems listed. A second failure gives `error`, with each attempt's problems in `problems`. **No figure is returned.** |
+| The quote is not on the page, is only numbers, or does not contain the value; `number` disagrees with `value`; in a table row, the value sits under a different period from the one the question asks for | Retried once with the problems listed. A second failure gives `error`, with each attempt's problems in `problems`. **No figure is returned.** |
 | The page does not contain the figure | `not_found`. |
 
-**What the checks cannot catch.** They prove that the value is printed on the page, in the quoted
-line. They cannot prove it is the right column of a table row: in a row like `Washington … 169 182
-4.2 4.5`, the 2023 figure passes the checks as easily as the 2024 one. The `evidence` field shows
-which column the model says it used, and the test results below measure how often it picks the wrong one.
+**The column check (version 2).** The first version proved only that a value was printed in the quoted
+line. In a table row like `Washington … 4,037,592 … 4.4 4.7 4.6 4.5`, December's rate passed as easily
+as November's. Now, for a table row (four or more numbers), code reads the period labels printed in
+the header above it. Those are either one line, `2023 2024 2023 2024 …`, or one token per line,
+`Dec.` / `2023` / `Oct.` / `2024` …. Code then works out which period the value sits under, and
+rejects the answer if the question names a different one. The retry message names the right column:
+
+```
+the value sits under the column "December 2024", but the question asks for November 2024:
+take the number under "November 2024" in the same row
+```
+
+**What the checks still cannot catch.**
+- **Only the period is checked, not the measure.** Each period appears once per measure (labor force,
+  employed, unemployed, rate), so the employed figure for 2024 would pass for "unemployed in 2024".
+- **The check only applies when the question names a period** and the page prints period labels
+  above the row. Otherwise it stays silent, so it never rejects a sentence answer.
+- **The `evidence` field is the model's own description and is not verified.** In version 1 it said
+  "column: Nov. 2024" for a December value.
 
 ## Testing
 
@@ -200,14 +215,18 @@ The 19 cases are in `cases.json`:
 
 ### Results
 
-Run on 5 December 2026 with `llama3.1:8b` on an RTX 4070 laptop GPU. Each case was run three times.
+Run on 5 December 2026 with `llama3.1:8b` on an RTX 4070 laptop GPU, each case three times.
+Version 1 is without the column check ([results_v1.json](artifacts/results_v1.json)); version 2 is
+with it ([results.json](artifacts/results.json)).
 
-| Cases | Correct runs | What happened |
-|---|---|---|
-| 11 sentence cases | **33 / 33** | P6 and P8 first gave a `number` scaled differently from the `value` (175200000 for "175.2 million", 256 for "256,000"). The check caught it and the retry fixed it. |
-| 3 absent cases | **9 / 9** | Always `not_found`. |
-| 5 table cases | **9 / 15** | T1, T2 and T4 correct every time, including Washington's 2023 and 2024 rates from the same row. **T3** refused all 3 times: the model said it found the figure but left it empty. **T5** (the November column): refused twice, when the model's number and value disagreed, but **once it returned December's 4.5 for November**, and that passed the checks. |
-| **All 19** | **51 / 57 (89%)** | 5 refused, 1 wrong figure returned, **0 unchecked figures returned**. Answers were identical across the three runs in 18 of 19 cases. About 3 seconds per call. |
+| Cases | Version 1 | Version 2 | What happened |
+|---|---|---|---|
+| 11 sentence cases | 33 / 33 | **33 / 33** | P6 and P8 sometimes first gave a `number` scaled differently from the `value` (175200000 for "175.2 million"). The check caught it, and the retry fixed it. |
+| 3 absent cases | 9 / 9 | **9 / 9** | Always `not_found`. |
+| 5 table cases | 9 / 15 | **10 / 15** | T1, T2 and T4 correct every time. **T5** (the November column): in version 1, one run returned December's 4.5 for November and passed. In version 2 the column check rejected it, and the retry gave the correct 4.6. Its other two runs, and all three of **T3**, are refused: the model mixed up value and number, or left the value empty. |
+| **All 19** | 51 / 57 | **52 / 57 (91%)** | |
+| Wrong figures returned | 1 | **0** | |
+| Unchecked figures returned | 0 | **0** | |
+| Refused (`error`) | 5 | 5 | all in table cases |
 
-The one wrong figure is the limitation named under Error Handling: the value really is in the quoted
-row, just in the wrong column.
+Answers were identical across the three runs in 18 of 19 cases. A model call takes about 3 seconds.
