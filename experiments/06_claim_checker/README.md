@@ -10,8 +10,7 @@ against the official source in a few seconds, and shows its working.
 | Skill file | [SKILL.md](SKILL.md) |
 | Working implementation | [`src/bls_rag/extractor/claims.py`](../../src/bls_rag/extractor/claims.py), on top of the [figure extractor](../05_figure_extractor/) |
 | Documentation | this file |
-| Reflection | [REFLECTION.md](REFLECTION.md) |
-| Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) |
+| Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) (partial; see Status) |
 
 ## How it works
 
@@ -84,4 +83,16 @@ There are 10 unit tests, using a scripted stand-in for the model. They cover:
 The evaluation runs the 12 claims in `cases.json` three times each, saving after every case.
 `--resume` and `--cpu` work as for the extractor.
 
-{RESULTS}
+## Status: evaluation in progress
+
+The code and its 10 unit tests are complete and passing. The evaluation is unfinished:
+- **S1 to S3 ran, all correct** (`supported` in 3 of 3 runs each).
+- **S4 and S5 gave unexpected verdicts** (`contradicted` and `unverifiable` where `supported` is right),
+  which have not been investigated yet.
+- **From C1 on, the run lost its model server** (the session hosting it ended), and every check
+  reported "The model server could not be reached". That is the graceful error handling working, but
+  it is not a result.
+
+So [artifacts/results.json](artifacts/results.json) is a partial record, not a measurement. This
+skill is an extra, built on the core task; the core task submission is the
+[figure extractor](../05_figure_extractor/).

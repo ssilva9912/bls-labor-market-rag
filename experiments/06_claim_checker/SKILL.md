@@ -80,7 +80,18 @@ after scaling for "thousand", "million" and "billion":
 
 ## Example Usage
 
-{EXAMPLES}
+```python
+from bls_rag.extractor.claims import check_claim
+from bls_rag.extractor.pages import page_text
+
+page = page_text('01_bls_state_unemployment_annual_2024.pdf', 9)
+result = check_claim("Washington's unemployment rate averaged 4.5% in 2024.", page,
+                     source='01_bls_state_unemployment_annual_2024.pdf p. 9')
+print(result.verdict, '|', result.explanation)
+```
+
+Real-run examples will be added when the evaluation is finished: one `supported`, one
+`contradicted` and one `unverifiable`. In the partial run, this claim was `supported` in 3 of 3 runs.
 
 ## Error Handling
 
@@ -108,4 +119,4 @@ inside a claim, bad input and an unreachable server. The evaluation runs 12 clai
 5 supported, 5 contradicted and 2 unverifiable, all on pages whose figures were verified for the
 extractor.
 
-{RESULTS}
+**Status:** the evaluation is unfinished. See the [README](README.md) for what ran and what did not.
