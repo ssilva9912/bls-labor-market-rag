@@ -105,11 +105,41 @@ extract_figure("What was Washington's annual average unemployment rate for 2024?
 
 ### 2. A sentence
 
-{EXAMPLE_PROSE}
+```python
+page = page_text('08_bls_job_openings_turnover_dec2024.pdf', 1)
+extract_figure('How many job openings were there on the last business day of December 2024?', page,
+               source='08_bls_job_openings_turnover_dec2024.pdf p. 1').to_dict()
+```
+
+```json
+{
+  "status": "ok", "found": true, "value": "7.6 million", "number": 7.6, "unit": "million",
+  "quote": "The number of job openings decreased to 7.6 million on the last business day of December, the U.S.",
+  "evidence": "Job Openings", "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
+  "error": null, "attempts": 1, "seconds": 2.51, "problems": []
+}
+```
+
+The PDF text actually reads `T` / `he number of job openings…`: the report's large first letter is
+extracted on its own line. The page clean-up rejoins it, so the model's faithful quote matches.
 
 ### 3. The page does not contain the figure
 
-{EXAMPLE_ABSENT}
+The right question asked of the wrong page (the job openings report has no state unemployment rates):
+
+```python
+page = page_text('08_bls_job_openings_turnover_dec2024.pdf', 1)
+extract_figure("What was Washington's annual average unemployment rate for 2024?", page,
+               source='08_bls_job_openings_turnover_dec2024.pdf p. 1').to_dict()
+```
+
+```json
+{
+  "status": "not_found", "found": false, "value": null, "number": null, "unit": null, "quote": null,
+  "evidence": null, "source": "08_bls_job_openings_turnover_dec2024.pdf p. 1",
+  "error": null, "attempts": 1, "seconds": 1.41, "problems": []
+}
+```
 
 ### 4. Bad input: the model is never called
 
@@ -168,4 +198,16 @@ The 19 cases are in `cases.json`:
 - **11 sentence cases**, one or two per report;
 - **3 absent cases**, each asking for a figure the page does not contain.
 
-{RESULTS}
+### Results
+
+Run on 5 December 2026 with `llama3.1:8b` on an RTX 4070 laptop GPU. Each case was run three times.
+
+| Cases | Correct runs | What happened |
+|---|---|---|
+| 11 sentence cases | **33 / 33** | P6 and P8 first gave a `number` scaled differently from the `value` (175200000 for "175.2 million", 256 for "256,000"). The check caught it and the retry fixed it. |
+| 3 absent cases | **9 / 9** | Always `not_found`. |
+| 5 table cases | **9 / 15** | T1, T2 and T4 correct every time, including Washington's 2023 and 2024 rates from the same row. **T3** refused all 3 times: the model said it found the figure but left it empty. **T5** (the November column): refused twice, when the model's number and value disagreed, but **once it returned December's 4.5 for November**, and that passed the checks. |
+| **All 19** | **51 / 57 (89%)** | 5 refused, 1 wrong figure returned, **0 unchecked figures returned**. Answers were identical across the three runs in 18 of 19 cases. About 3 seconds per call. |
+
+The one wrong figure is the limitation named under Error Handling: the value really is in the quoted
+row, just in the wrong column.
