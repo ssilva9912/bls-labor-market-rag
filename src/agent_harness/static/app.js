@@ -455,6 +455,10 @@ function fillAssistant(row, bubble, result, created) {
     add(result.model_calls ?? 0, 'model calls');
     if (result.model) meta.append(el('span', '', result.model + (result.helper_model ? ` + ${result.helper_model}` : '')));
     if (result.revised) meta.append(el('span', '', 'revised once after review'));
+    const fallbacks = (result.reliability || []).filter(e => e.event === 'fallback').length;
+    if ((result.reliability || []).length) meta.append(el('span', '', fallbacks
+      ? `answered by ${Object.keys(result.served_by || {}).join(' + ')} (fallback after model trouble)`
+      : `model trouble handled (${result.reliability.length} event${result.reliability.length === 1 ? '' : 's'})`));
     if ((result.guard || []).length) add(result.guard.length, `guard checks${withheld.length ? `, ${withheld.length} withheld` : ''}`);
     row.append(meta);
     const toggles = el('div', 'toggles');
@@ -513,6 +517,7 @@ async function ask(question) {
                     : `Guard: ${e.source === 'question' ? 'question' : e.where} clean`));
         else if (e.kind === 'outbound' && e.decision !== 'sent') live.append(el('div', 'step guard error',
           `Outbound: ${e.tool} ${e.decision}${e.blocked_words.length ? ` (${e.blocked_words.join(', ')})` : ''}`));
+        else if (e.kind === 'reliability') live.append(el('div', 'step guard' + (e.event === 'fallback' || e.event === 'recovered' ? '' : ' error'), `Model: ${e.text}`));
         else if (e.kind === 'draft') live.append(el('div', 'step', `${e.revision ? 'Revised answer' : 'Draft'}: ${e.text}`));
         else if (e.kind === 'review') live.append(el('div', 'step ' + (e.issues.length ? 'error' : ''), e.issues.length ? `Checker: ${e.issues.length} problem(s)` : 'Checker passed'));
       }

@@ -104,8 +104,11 @@ def context() -> str:
 
 def llm_settings() -> Settings:
     c = config()
+    # If llama3.1:8b cannot answer (not loaded, out of GPU memory, timing out), Qwen 2.5 3B takes over on the CPU.
+    # It is a weaker agent (experiment 03), but its answers pass through the same figure checker.
     return Settings(base_url=c['ollama_base_url'], temperature=c['temperature'], seed=c['seed'], num_ctx=c['num_ctx'],
-                    num_predict=c['max_output_tokens'], keep_alive=c['keep_alive'], timeout=c['request_timeout_seconds'])
+                    num_predict=c['max_output_tokens'], keep_alive=c['keep_alive'], timeout=c['request_timeout_seconds'],
+                    fallback_models=('qwen2.5:3b',))
 
 
 def bls_profile() -> Profile:

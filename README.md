@@ -10,12 +10,20 @@ for retrieval, and Unsloth QLoRA for fine-tuning. No hosted model APIs are used.
 | [01 – RAG vs closed book](experiments/01_rag_eval/) | Does page-level hybrid retrieval make an 8B model answer BLS questions correctly? | Done, frozen (`submission-v1`) |
 | [02 – Fine-tuning](experiments/02_finetune/) | Does a small QLoRA fine-tune fix the *answer-format* failures RAG left behind, and is it worth it vs prompting/RAG? | Run and scored: fine-tuned + RAG 16/18 vs base + RAG 12/18; closed-book unchanged at 2/18 |
 | [03 – Agent](experiments/03_agent/) | Does a research, write and review agent with SQL, report search and a calculator answer table and arithmetic questions that plain RAG cannot? | Run: agent 8/14 held out (10/14 after tuning) vs plain RAG 5/14; tool use is the main failure. Browser page: `python -m bls_rag.agent.ui` |
+| [04 – Robustness](experiments/04_robustness/) | How easily is a question guard in front of the agent fooled, and which defences help? (IBM ART) | Done: 11 lessons; sentence checking stops the append attack; guards and outbound wall run in the agent |
+| [**Final project** – reliability](experiments/05_final_project/) | Does the agent keep answering, and keep its answers honest, when the model server is flaky or down? What does each answer cost in time and tokens? | Retries, circuit breakers and a CPU fallback model, measured with injected faults |
 
 **Experiment 01 headline:** RAG scored 12/18 vs 2/18 without retrieval, and
 reference-page recall@4 was 100%. The failures were in *generation*: a wrong
 abstention on a table row (B1), a dropped "preliminary" footnote (B2), a
 self-contradictory answer (B3), and 4 of 7 factual answers with fully supported
 citations. Experiment 02 targets exactly that behaviour.
+
+**Final project:** start at [experiments/05_final_project](experiments/05_final_project/README.md)
+for setup, the user guide, the [architecture](experiments/05_final_project/ARCHITECTURE.md),
+the [evaluation](experiments/05_final_project/EVALUATION.md) and the
+[reflection](experiments/05_final_project/REFLECTION.md). `requirements.txt` is exported from
+`uv.lock` for installs without uv.
 
 ## Layout
 

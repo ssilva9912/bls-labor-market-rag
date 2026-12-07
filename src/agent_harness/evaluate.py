@@ -15,17 +15,26 @@ repeats times, because the same configuration does not give identical answers ev
 """
 from __future__ import annotations
 
+import dataclasses
 import json
+import math
 import platform
 import re
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 from agent_harness.engine import Agent
+from agent_harness.faults import FaultyTransport
+from agent_harness.llm import Settings
 from agent_harness.profile import Profile
 from agent_harness.review import CITATION
+
+# What the same tokens would cost on a hosted Llama 3.1 8B, for comparison with running locally ($0 per token).
+# Together AI, Llama 3.1 8B Instruct Turbo: $0.18 per million tokens, input and output, as listed by third-party
+# price aggregators in mid-2026 (Together's own page was not checked; verify before quoting).
+HOSTED_PRICE_PER_MILLION = {'input': 0.18, 'output': 0.18}
 
 DECLINED = re.compile(r'could not determine|not (?:available|included|provided|contain)|does not (?:contain|include|'
                       r'provide|answer)|no (?:information|data) (?:on|about|for)', re.I)
@@ -91,23 +100,31 @@ def run(profile: Profile, cases: list[dict], arms: list[dict], out: Path, repeat
         options = {k: arm[k] for k in ('model', 'helper_model', 'search_helper', 'rewrite_followups',
                                        'helper_num_gpu') if k in arm}
         tools = extra_tools() if (extra_tools and arm.get('mcp')) else None
-        agent = Agent(profile, extra_tools=tools, **options)
+        # Reliability options: a fallback chain, a retry count, and injected faults (faults.py).
+        changes = {k: tuple(arm[k]) if k == 'fallback_models' else arm[k]
+                   for k in ('fallback_models', 'retries') if k in arm}
+        settings = dataclasses.replace(profile.llm_settings or Settings(), **changes)
+        transport = FaultyTransport.from_config(arm.get('faults'))
+        agent = Agent(profile, extra_tools=tools, settings=settings, transport=transport, **options)
         for repeat in range(repeats):
             for case in cases:
                 if all((arm['name'], repeat, case['id'], i) in finished for i in range(len(turns_of(case)))):
                     continue  # already saved by an earlier, interrupted run
                 history = []
                 for index, turn in enumerate(turns_of(case)):
+                    before = dict(transport.injected) if transport else {}
                     result = agent.run(turn['question'], history, case.get('memories', []))
-                    if result.status == 'failed' and re.search(r'URLError|Connection|refused|timed out',
-                                                               result.error or '', re.I):
+                    if result.status == 'failed' and not arm.get('faults') and re.search(
+                            r'URLError|Connection|refused|timed out|ModelUnavailable', result.error or '', re.I):
                         raise SystemExit(f'Stopped: the model server is not reachable ({result.error[:120]}). '
                                          'Saved results are kept; run the same command again to resume.')
                     history.append({'question': result.standalone_question or turn['question'],
                                     'answer': result.answer[:500]})
                     row = {'arm': arm['name'], 'config': arm, 'repeat': repeat, 'id': case['id'], 'turn': index,
                            'category': case.get('category', ''), **asdict(result),
-                           'score': score(turn, result.answer, profile.review.abstention), 'meta': meta}
+                           'score': score(turn, result.answer, profile.review.abstention), 'meta': meta,
+                           'faults_injected': {k: v - before.get(k, 0) for k, v in transport.injected.items()
+                                               if v - before.get(k, 0)} if transport else {}}
                     with out.open('a', encoding='utf-8') as f:
                         f.write(json.dumps(row, ensure_ascii=False) + '\n')
                     log(f'{arm["name"]} r{repeat} {case["id"]}.{index} {row["score"]["verdict"]:7} {result.status:10} '
@@ -149,8 +166,58 @@ def summarize(cases: list[dict], out: Path, abstention: str) -> dict:
             'mean_seconds': round(mean(r['seconds'] for r in own), 1) if own else 0,
             'mean_model_calls': round(mean(r['model_calls'] for r in own), 1) if own else 0,
             'mean_helper_calls': round(mean(r.get('helper_calls', 0) for r in own), 1) if own else 0,
+            **operations(own),
         }
     return summary
+
+
+def operations(rows: list[dict]) -> dict:
+    """Latency, tokens, cost and reliability for one arm's rows."""
+    if not rows:
+        return {}
+    seconds = sorted(r['seconds'] for r in rows)
+    events = [e for r in rows for e in r.get('reliability', [])]
+    count = lambda kind: sum(e['event'] == kind for e in events)
+    answered: dict = {}
+    for r in rows:
+        for model, n in (r.get('served_by') or {}).items():
+            answered[model] = answered.get(model, 0) + n
+    prompt = [r.get('prompt_tokens', 0) for r in rows]
+    output = [r.get('output_tokens', 0) for r in rows]
+    cost = [(p * HOSTED_PRICE_PER_MILLION['input'] + o * HOSTED_PRICE_PER_MILLION['output']) / 1e6
+            for p, o in zip(prompt, output)]
+    totals: dict = {}
+    for r in rows:
+        for kind, n in (r.get('faults_injected') or {}).items():
+            totals[kind] = totals.get(kind, 0) + n
+    return {
+        'median_seconds': round(median(seconds), 1),
+        'p95_seconds': round(seconds[max(0, math.ceil(0.95 * len(seconds)) - 1)], 1),
+        'failed': sum(r['status'] == 'failed' for r in rows),
+        'turns_with_model_trouble': sum(bool(r.get('reliability')) for r in rows),
+        'retries': count('retry'), 'recovered': count('recovered'), 'circuit_opened': count('circuit_open'),
+        'fallback_answers': count('fallback'), 'answered_by': answered,
+        'faults_injected': totals,
+        'mean_prompt_tokens': round(mean(prompt)), 'mean_output_tokens': round(mean(output)),
+        'hosted_cost_per_turn_usd': round(mean(cost), 7),
+        'hosted_cost_per_1000_turns_usd': round(1000 * mean(cost), 3),
+    }
+
+
+def operations_table(summary: dict) -> str:
+    """Quality next to latency, cost and reliability, for the final project's arms."""
+    lines = ['| Arm | Correct | Verified (correct / total) | Failed | Median s | p95 s | Tokens in / out | '
+             'Hosted $ per 1,000 questions | Faults injected | Retries (recovered) | Fallback answers | Answered by |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|']
+    for arm, s in summary.items():
+        faults = ', '.join(f'{k} {v}' for k, v in s.get('faults_injected', {}).items()) or 'none'
+        by = ', '.join(f'{m} {n}' for m, n in s.get('answered_by', {}).items()) or 'none'
+        lines.append(f'| {arm} | {s["correct_mean"]} / {s["turns"]} | {s["verified_correct"]} / {s["verified"]} '
+                     f'| {s.get("failed", 0)} | {s.get("median_seconds")} | {s.get("p95_seconds")} '
+                     f'| {s.get("mean_prompt_tokens")} / {s.get("mean_output_tokens")} '
+                     f'| {s.get("hosted_cost_per_1000_turns_usd", 0):.2f} | {faults} '
+                     f'| {s.get("retries", 0)} ({s.get("recovered", 0)}) | {s.get("fallback_answers", 0)} | {by} |')
+    return '\n'.join(lines)
 
 
 def table(summary: dict) -> str:

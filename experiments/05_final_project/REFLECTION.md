@@ -1,0 +1,101 @@
+# Challenges, lessons learned and reflection
+
+## Challenges
+
+**One 8 GB GPU.** Llama 3.1 8B with an 8,192-token context fills most of the laptop's GPU. The
+obvious fallback, a second model on the GPU, would either evict the main model or fail for lack of
+memory, which is one of the failures the fallback is meant to cover. The fallback (Qwen 2.5 3B)
+therefore runs on the CPU (`num_gpu=0`). It is slower, but it can always be loaded. The same limit
+shaped earlier work: the helper model in experiment 03 also runs on the CPU.
+
+**A weak fallback model.** The first live test with the main model "down" worked mechanically:
+two retries, the circuit opened, Qwen answered, and later calls skipped Llama at once. But Qwen's
+answer read "a rate of [Q1][C1]": no figure, and a citation of a calculation that was never run.
+The figure checker marked it **NOT VERIFIED**. Availability and quality pull against each other:
+a fallback keeps the system answering, but a 3B model is a much weaker agent (4/14 in experiment
+03). The design answer is that every answer, whoever wrote it, goes through the same plain-code
+checker, and the page says which model answered. The bench then showed the limit of that answer:
+with Llama down all run, Qwen got 4 of 14 right, and two of its wrong answers were marked
+**verified**, because they contained no figures at all ("a rate of [Q1][area]"; a guess that "p"
+means page). The checker verifies figures, not meaning, and a weaker model writes more answers
+without figures. In the healthy, flaky and fine-tuned runs, all 19 verified answers were correct.
+
+**Changing a shared interface without breaking its users.** Adding breakers and a transport to the
+model client broke nine existing tests: their stand-in model classes did not accept the new
+arguments. Rather than change every stand-in, the agent now passes the new arguments only to the
+real client class. Small, but it is the kind of break that would hit anyone who had built on the
+harness.
+
+**Measuring failures on demand.** Real outages are rare and cannot be scheduled for a bench run.
+Stopping Ollama by hand could make a model "down" but not "flaky 30% of the time", and would not
+repeat. The answer was a fault-injecting transport, seeded, so every arm sees the same failures on
+every run, while the models, tools and checker stay real.
+
+**Counting cost when nothing is billed.** Local inference has no per-token bill, so "cost" needed a
+definition. The bench counts input and output tokens for every call and prices them at a hosted
+Llama 3.1 8B rate, as an estimate of what the same work would cost in the cloud. Finding that rate
+was itself a challenge: the figure used ($0.18 per million tokens) comes from third-party price
+aggregators, not the provider's own page, and is labelled as approximate.
+
+**Findings the bench exposed in earlier work.** During the live test, experiment 04's document
+guard withheld a plain SQL result (`unemployment_rate_2024 5.6`) as if it were an injection. That is
+a false positive in the guard, not in the reliability layer, and it is recorded as a known
+limitation. Separately, one offline test (`test_verify`) fails on this laptop because the local
+index was rebuilt for experiment 02 after its hash was recorded; it passes or is skipped on a clean
+checkout.
+
+## Lessons learned
+
+1. **Reliability is mostly about failing well.** Retrying is the easy part. The value is in
+   classifying the failure first (a missing model will not come back on a retry; a Python bug must
+   never be hidden as "model trouble"), bounding the time spent (backoff cap, circuit breaker), and
+   making every fallback visible on the answer.
+2. **A deterministic checker makes degradation safer, but only as far as it checks.** It stops a
+   weaker model from presenting a wrong figure as checked. It does not stop an answer with no
+   figure, or the wrong name next to a right figure: two of the fallback's answers were wrong and
+   still marked verified. A fallback needs the checker to be strict about what it cannot check.
+3. **Circuit breakers matter more than retries once something is truly down.** With retries alone,
+   every model call of every question waits through the retries again. With the breaker, the first
+   call pays a few seconds and the rest skip the dead model at once; with no fallback, questions
+   fail in milliseconds instead of hanging.
+4. **Inject faults on purpose, and seed them.** Reliability code that has only been exercised by
+   unit tests has not been tested against the real stack. A seeded fault injector made the
+   failures repeatable and comparable across arms.
+5. **Measure quality, latency and cost together.** Each alone misleads: the fallback looks good on
+   availability and bad on quality; local inference looks free but is slower than a hosted API.
+6. **Small evaluation sets need humility.** Fourteen questions, one run per arm, temperature 0:
+   differences of one or two questions between arms are within run-to-run noise (experiment 03 saw
+   one question flip between repeats).
+
+## Reflection
+
+Across the course this project grew one layer at a time, and each layer answered a failure the
+previous one exposed. Retrieval (experiment 01) took the model from 2/18 to 12/18, but the
+remaining errors were in how the model used what it was given. Fine-tuning (experiment 02) fixed
+much of that (16/18) but could not rank fifty states or do arithmetic. The agent (experiment 03)
+added SQL, a calculator and a checker, and reached 11/14 on questions plain RAG answered 5/14 of.
+Giving an agent tools and untrusted text made it attackable, so experiment 04 added guards and
+attacked them with ART. This final project asked the remaining operational question: what happens
+when the model itself fails?
+
+The most useful idea throughout has been keeping a plain-code check at the end of the pipeline.
+It is what made fine-tuned answers comparable, what makes agent answers trustworthy enough to
+show, what limits the damage a successful injection can do, and now what lets a weaker fallback
+model stand in without lowering the bar. The models changed; the checker did not need to.
+
+What I would do next:
+
+- **Better fallback:** a fine-tuned 3B model, or a quantized 8B that fits beside the main model,
+  so the fallback is less of a quality drop.
+- **Health checks:** probe Ollama in the background and open or close circuits before a user's
+  question hits a dead model.
+- **A larger evaluation set** with repeats, so differences between arms can be tested for
+  significance rather than read off one run.
+- **Fix the document guard's false positive** on short numeric SQL results, for example by
+  checking only free text and not table rows.
+- **A stricter checker for fallback answers:** refuse "verified" for an answer with no figure when
+  the question asks for one, and for malformed citations such as `[area]`; both would have caught
+  the two wrong verified answers. Further, an entailment check on each sentence would catch a right
+  number attached to the wrong state.
+- **Mark fallback answers in the badge itself**, not only in the footer, so a reader knows the
+  weaker model wrote it.

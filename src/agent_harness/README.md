@@ -37,7 +37,9 @@ around a right figure, passes it. Treat "Verified" as "every number is traceable
 | `render.py` | Markdown for results, steps and evidence, used by the Gradio and Streamlit interfaces. |
 | `ui_gradio.py`, `ui_streamlit.py` | The same interface in Gradio and in Streamlit (optional `ui` dependency group). Compared with the custom page in `experiments/03_agent/ui_comparison.md`. |
 | `evaluate.py` | The bench: case files (single questions or multi-turn conversations with memories), arms (agent configurations), repeated runs, scoring and a comparison table. |
-| `cli.py` | Shared command line: ask one question and print each step. |
+| `llm.py` | The Ollama client with the reliability layer: classified failures, retries with capped exponential backoff, a circuit breaker per model (shared by an agent's clients) and a fallback chain (fallbacks on the CPU by default). Every retry, open circuit, skip and fallback is an event on the result; when no model answers, `ModelUnavailable` ends the run as failed. |
+| `faults.py` | `FaultyTransport`: seeded, counted fault injection between the client and Ollama (model down, model missing, random timeouts), for the bench and `--inject-down` / `--inject-fail-rate`. |
+| `cli.py` | Shared command line: ask one question and print each step; `--fallback`, `--no-fallback` and `--retries` set the reliability layer. |
 
 ## A new project in four files
 

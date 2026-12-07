@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass, field
 
 from agent_harness import guard as guarding
 from agent_harness import helpers, outbound
+from agent_harness import llm as llm_module
 from agent_harness.llm import Ollama, Settings, text_tool_calls
 from agent_harness.profile import Profile
 from agent_harness.review import cited_ids, fixable, review
@@ -49,6 +50,9 @@ class Result:
     guard: list[dict] = field(default_factory=list)   # every guard check: question and each tool result
     guard_version: str = ''
     outbound: list[dict] = field(default_factory=list)  # every call to an outside server: sent, blocked or declined
+    prompt_tokens: int = 0
+    reliability: list[dict] = field(default_factory=list)  # retries, open circuits, fallbacks (llm.py)
+    served_by: dict = field(default_factory=dict)          # model -> calls it answered, main and helper
 
 
 def research_prompt(profile: Profile, tools: list[Tool], memories: list[str]) -> str:
@@ -98,7 +102,7 @@ class Agent:
     def __init__(self, profile: Profile, model: str | None = None, helper_model: str | None = None,
                  extra_tools: list[Tool] | None = None, search_helper: bool = False, settings: Settings | None = None,
                  rewrite_followups: bool = True, helper_num_gpu: int | None = 0, use_guard: bool = True,
-                 llm=None, outbound_rule: bool = True, approve=None):
+                 llm=None, outbound_rule: bool = True, approve=None, transport=None):
         self.profile = profile
         self.guard = profile.guard() if (use_guard and profile.guard) else None
         self.guard_log = profile.guard_log if self.guard else None
@@ -114,6 +118,14 @@ class Agent:
         self.llm = llm   # the chat client class (default Ollama); a stand-in can replace it (experiment 04, lesson 7)
         self.outbound_rule = outbound_rule   # see outbound.py: what may leave in a call to an outside server
         self.approve = approve               # optional approve(tool, arguments) -> bool for outside calls
+        self.transport = transport           # how a model call is sent (default HTTP); faults.py injects failures
+        self.breakers: dict = {}             # one circuit per model, kept across questions (llm.py)
+
+    def _client(self, model: str, settings: Settings):
+        cls = self.llm or Ollama
+        if cls is not llm_module.Ollama:  # a stand-in client class (tests, experiment 04)
+            return cls(model, settings)
+        return cls(model, settings, breakers=self.breakers, transport=self.transport)
 
     def _tools(self, helper: Ollama | None) -> list[Tool]:
         tools = list(self.profile.tools()) + self.extra_tools
@@ -132,12 +144,25 @@ class Agent:
         """Answer one question. history: earlier {question, answer} turns; memories: facts to keep in mind.
         on_step(kind, text) prints progress; on_event(dict) streams structured steps."""
         profile, memories = self.profile, list(memories or [])
-        llm = self.llm or Ollama
-        client = llm(self.model, self.settings)
-        helper = (llm(self.helper_model, dataclasses.replace(self.settings, num_gpu=self.helper_num_gpu))
+        client = self._client(self.model, self.settings)
+        helper = (self._client(self.helper_model, dataclasses.replace(self.settings, num_gpu=self.helper_num_gpu,
+                                                                     fallback_models=()))
                   if self.helper_model else None)
         note = on_step or (lambda kind, detail: None)
         emit = on_event or (lambda event: None)
+        events: list[dict] = []
+
+        def watch(role: str):
+            def on_model_event(event: dict) -> None:
+                event = {'role': role, **event}
+                events.append(event)
+                emit({'kind': 'reliability', **event, 'text': describe_event(event)})
+                note('reliability', describe_event(event))
+            return on_model_event
+
+        for role, c in (('main', client), ('helper', helper)):
+            if c is not None and hasattr(c, 'events'):
+                c.on_event = watch(role)
         started, trace, error, tool_calls = time.monotonic(), [], None, 0
         standalone, draft, answer, issues, revised = question, '', '', [], False
         toolbox, checks, sent = None, [], []
@@ -282,7 +307,27 @@ class Agent:
                       round(time.monotonic() - started, 1), client.calls, tool_calls, client.eval_tokens, draft,
                       revised, error, sources, standalone if standalone != question else '', memories,
                       self.helper_model, helper.calls if helper else 0, [guarding.asdict(c) for c in checks],
-                      guard.version if guard is not None else '', sent)
+                      guard.version if guard is not None else '', sent, getattr(client, 'prompt_tokens', 0)
+                      + getattr(helper, 'prompt_tokens', 0), events, served_by(client, helper))
+
+
+def served_by(*clients) -> dict:
+    counts: dict = {}
+    for c in clients:
+        for model, n in (getattr(c, 'served', None) or {}).items():
+            counts[model] = counts.get(model, 0) + n
+    return counts
+
+
+def describe_event(e: dict) -> str:
+    """One line for a reliability event, for the command line and the trace."""
+    who = f'{e["model"]} ({e["role"]})'
+    return {'retry': f'{who}: {e.get("category")} on attempt {e.get("attempt")}; retrying in {e.get("wait", 0):g} s',
+            'recovered': f'{who}: answered on attempt {e.get("attempt")}',
+            'gave_up': f'{who}: {e.get("category")}; giving up on this model after attempt {e.get("attempt")}',
+            'circuit_open': f'{who}: circuit opened, {e.get("detail")}',
+            'skipped': f'{who}: skipped, {e.get("detail")}',
+            'fallback': f'{who}: answered in place of {e.get("replaced")}'}.get(e['event'], f'{who}: {e["event"]}')
 
 
 def render(result: Result) -> str:
@@ -297,7 +342,12 @@ def render(result: Result) -> str:
               'blocked': 'Blocked by the input guard.',
               'failed': f'The run failed: {result.error}'}
     lines.append(labels[result.status])
-    stopped = [o for o in result.outbound if o['decision'] != 'sent']
+    if result.reliability:
+        used = ', '.join(f'{m} ({n} call{"s" if n != 1 else ""})' for m, n in result.served_by.items())
+        lines.append(f'\nModel trouble was handled on the way: {len(result.reliability)} event(s); '
+                     f'answered by {used or "no model"}.')
+        lines += [f'  {describe_event(e)}' for e in result.reliability]
+    stopped =[o for o in result.outbound if o['decision'] != 'sent']
     if stopped:
         lines.append('\nStopped from leaving this computer:')
         lines += [f'  {o["tool"]} ({o["decision"]}): {", ".join(o["blocked_words"]) or "not approved"}' for o in stopped]
