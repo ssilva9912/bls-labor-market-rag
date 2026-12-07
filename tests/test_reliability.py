@@ -10,7 +10,8 @@ from urllib.error import HTTPError, URLError
 from agent_harness import Agent, Profile, evaluate
 from agent_harness.faults import FaultyTransport
 from agent_harness.llm import CircuitBreaker, ModelUnavailable, Ollama, Settings, classify
-from agent_harness.tools import CalculatorTool
+from agent_harness.review import review
+from agent_harness.tools import CalculatorTool, Evidence
 
 OK = {'message': {'role': 'assistant', 'content': 'fine'}, 'eval_count': 5, 'prompt_eval_count': 40}
 
@@ -246,6 +247,34 @@ class BenchTests(unittest.TestCase):
         table = evaluate.operations_table(summary)
         self.assertIn('| down | 2 / 2 |', table)
         self.assertIn('small 6', table)
+
+
+class StricterCheckerTests(unittest.TestCase):
+    """Answers with nothing to check are not verified: the two wrong fallback answers from the bench."""
+
+    ROWS = Evidence('Q1', 'run_sql', 'SELECT area, MAX(unemployment_rate_2024) FROM state_unemployment_annual',
+                    'area | max_rate\nNevada | 5.6')
+    PAGE = Evidence('D1', 'search_reports', 'p', 'Table 1. Civilian labor force ... Dec. 2024p ... p = preliminary')
+
+    def test_a_missing_figure_and_a_made_up_citation_are_caught(self):
+        issues = review('The census division with the highest unemployment rate in 2024 was Nevada, with a rate of '
+                        '[Q1][area].', [self.ROWS], 'Which census division had the highest unemployment rate in 2024, '
+                        'and what was it?')
+        self.assertIn('Cites [area], which is not an evidence id.', issues)
+        self.assertTrue(any('asks for a figure' in i for i in issues))
+
+    def test_a_guess_is_not_verified(self):
+        issues = review('The letter "p" likely refers to page numbers [D1].', [self.PAGE],
+                        'What does the letter p next to December 2024 mean?')
+        self.assertTrue(any('likely refers' in i for i in issues))
+
+    def test_right_answers_still_pass(self):
+        self.assertEqual(review('Nevada had the highest rate, at 5.6 percent [Q1].', [self.ROWS],
+                                'Which state had the highest rate, and what was it?'), [])
+        self.assertEqual(review('Pacific, with an unemployment rate of 5% [Q1].', [Evidence(
+            'Q1', 'run_sql', 'q', 'division | rate\nPacific | 5.0')], 'What was the rate?'), [])  # a small figure counts
+        self.assertEqual(review('In the release, p means preliminary [D1].', [self.PAGE],
+                                'What does the letter p mean?'), [])  # no figure asked for, none needed
 
 
 if __name__ == '__main__':

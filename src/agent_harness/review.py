@@ -5,8 +5,10 @@ precision it was written, allowing the profile's unit multipliers). Cited ids mu
 Calculator inputs must come from the evidence. Answers that use evidence carrying a caveat
 (e.g. preliminary data) must state it. Citing evidence from an untrusted source (a page outside
 the project's known documents, an MCP server not marked trusted) makes the answer unverified,
-because a figure that matches poisoned evidence is still wrong. The checker verifies figures,
-not meaning.
+because a figure that matches poisoned evidence is still wrong. Because only figures can be
+checked, an answer is also not verified when the question asks for a figure and the answer has
+none, when it cites something that is not an evidence id ("[area]"), or when it says it is guessing
+("likely refers", "based on common practice"). The checker verifies figures, not meaning.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ FIGURE = re.compile(r'(?<![\w.])\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s*(mi
 SCALE = {'thousand': 1e3, 'million': 1e6, 'billion': 1e9}
 UNTRUSTED = 'comes from a source the agent does not trust'
 CITATION = re.compile(r'\[((?:[A-Z]\d+\s*,?\s*)+)\]')
+BRACKETED = re.compile(r'\[([^\[\]\n]{1,40})\]')
 
 
 def fixable(issues: list[str]) -> list[str]:
@@ -82,6 +85,8 @@ def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRu
     cited = cited_ids(answer)
     for missing in sorted(cited - set(known)):
         issues.append(f'Cites [{missing}], which is not in the evidence.')
+    for bad in sorted({b for b in BRACKETED.findall(answer) if not CITATION.fullmatch(f'[{b}]')}):
+        issues.append(f'Cites [{bad}], which is not an evidence id.')
     if rules.require_trusted:
         for i in sorted(cited & set(known)):
             if not known[i].trusted:
@@ -112,6 +117,12 @@ def review(answer: str, evidence: list[Evidence], question: str, rules: ReviewRu
                     issues.append(f'[{e.id}] uses {written}, which comes only from an untrusted source.'
                                   if supported(value, decimals, written, anywhere, rules.multipliers)
                                   else f'[{e.id}] uses {written}, which is not a figure from the evidence.')
+    if rules.figure_question and re.search(rules.figure_question, question, re.I) and not figures(answer, rules):
+        issues.append('The question asks for a figure, but the answer gives none, so nothing in it can be checked.')
+    lowered = answer.lower()
+    for hedge in (h for h in rules.hedges if h in lowered):
+        issues.append(f'The answer says "{hedge}": it is guessing or going beyond its evidence, which cannot be '
+                      'verified.')
     cited_items = [known[i] for i in cited if i in known] or evidence
     for caveat in rules.caveats:
         if any(caveat.name in e.caveats for e in cited_items) and caveat.keyword.lower() not in answer.lower():

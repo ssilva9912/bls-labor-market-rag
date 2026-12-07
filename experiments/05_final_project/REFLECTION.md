@@ -19,6 +19,8 @@ with Llama down all run, Qwen got 4 of 14 right, and two of its wrong answers we
 **verified**, because they contained no figures at all ("a rate of [Q1][area]"; a guess that "p"
 means page). The checker verifies figures, not meaning, and a weaker model writes more answers
 without figures. In the healthy, flaky and fine-tuned runs, all 19 verified answers were correct.
+So the checker was made stricter, and the same fallback run was repeated: both answers were now
+shown as NOT VERIFIED, and the healthy run lost no verified answer.
 
 **Changing a shared interface without breaking its users.** Adding breakers and a transport to the
 model client broke nine existing tests: their stand-in model classes did not accept the new
@@ -53,7 +55,9 @@ checkout.
 2. **A deterministic checker makes degradation safer, but only as far as it checks.** It stops a
    weaker model from presenting a wrong figure as checked. It does not stop an answer with no
    figure, or the wrong name next to a right figure: two of the fallback's answers were wrong and
-   still marked verified. A fallback needs the checker to be strict about what it cannot check.
+   still marked verified. A fallback needs the checker to be strict about what it cannot check:
+   three narrow rules (no figure where one is asked, a made-up citation, a guess) caught both, and
+   flagged no correct answer among the 137 verified ones saved so far.
 3. **Circuit breakers matter more than retries once something is truly down.** With retries alone,
    every model call of every question waits through the retries again. With the breaker, the first
    call pays a few seconds and the rest skip the dead model at once; with no fallback, questions
@@ -93,9 +97,8 @@ What I would do next:
   significance rather than read off one run.
 - **Fix the document guard's false positive** on short numeric SQL results, for example by
   checking only free text and not table rows.
-- **A stricter checker for fallback answers:** refuse "verified" for an answer with no figure when
-  the question asks for one, and for malformed citations such as `[area]`; both would have caught
-  the two wrong verified answers. Further, an entailment check on each sentence would catch a right
-  number attached to the wrong state.
+- **Semantic checking:** the stricter rules (done in this project) catch answers with nothing to
+  check, but not a right number attached to the wrong state; an entailment check on each sentence
+  would.
 - **Mark fallback answers in the badge itself**, not only in the footer, so a reader knows the
   weaker model wrote it.

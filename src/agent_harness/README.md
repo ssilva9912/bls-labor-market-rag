@@ -17,8 +17,12 @@ question ──► (follow-up? rewrite it as a standalone question: small helper
                                                      still failing ─► Not verified, problems listed
 ```
 
-The checker verifies figures, not meaning: an answer without figures, or with a wrong word
-around a right figure, passes it. Treat "Verified" as "every number is traceable", not "true".
+The checker verifies figures, not meaning: an answer with a wrong word around a right figure
+passes it. Treat "Verified" as "every number is traceable", not "true". Since the final project it
+also refuses "Verified" when there is nothing to trace: the question asks for a figure and the
+answer has none, the answer cites something that is not an evidence id (`[area]`), or it says it
+is guessing ("likely refers", "based on common practice"); see `ReviewRules.figure_question` and
+`ReviewRules.hedges`.
 
 ## Modules
 
@@ -26,7 +30,7 @@ around a right figure, passes it. Treat "Verified" as "every number is traceable
 |---|---|
 | `engine.py` | `Agent(profile, model, helper_model, extra_tools, search_helper, rewrite_followups).run(question, history, memories)` returns a `Result` with the answer, status, evidence, trace and timings. |
 | `tools.py` | `SQLTool` (one read-only SELECT, row cap, runaway-query budget, column hints), `SearchTool` (any `search(query, n)` function), `CalculatorTool` (expression tree, plus the `{op, a, b}` shape small models use), `Toolbox` (evidence ids, repeat guard). |
-| `review.py` | The figure checker, configured by `ReviewRules`: unit multipliers, year range, caveats. |
+| `review.py` | The figure checker, configured by `ReviewRules`: unit multipliers, year range, caveats, questions that need a figure, hedging phrases. |
 | `memory.py` | `MemoryStore`: conversations, messages and long-term memories in SQLite; `memory_command` recognises "remember that …", "forget …" and "what do you remember about me?". |
 | `helpers.py` | Narrow jobs for a small model: rewriting follow-ups, rewriting search queries. A bad helper reply falls back to the original text. |
 | `mcp_client.py` | `MCPHub` connects stdio MCP servers from a JSON file and offers their tools as `MCPTool`s. |

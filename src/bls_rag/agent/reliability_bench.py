@@ -39,6 +39,11 @@ ARMS = {
     # Down with nothing to fall back on: every question fails, quickly and visibly.
     'main-down-unprotected': {'name': 'main-down-unprotected', 'model': MAIN, 'fallback_models': [],
                               'faults': {'down': [MAIN]}},
+    # Re-runs after the checker was made stricter (no figure where one is asked, made-up citations, guesses):
+    # same configuration, so any difference comes from the checker and the revision it triggers.
+    'healthy-strict': {'name': 'healthy-strict', 'model': MAIN, 'fallback_models': [FALLBACK], 'checker': 'strict'},
+    'main-down-strict': {'name': 'main-down-strict', 'model': MAIN, 'fallback_models': [FALLBACK],
+                         'faults': {'down': [MAIN]}, 'checker': 'strict'},
 }
 
 

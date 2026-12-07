@@ -22,7 +22,8 @@ measures it:
   faults, and no question failed; without the reliability layer it lost **all 14**.
 - With the main model down for the whole run, the CPU fallback kept every question answered, at
   the fallback's quality: **4 of 14** right. Two of its wrong answers had no figures and were
-  still marked verified, which exposed the limit of the figure checker.
+  still marked verified; a stricter checker now marks both NOT VERIFIED, and wrongly flags none of
+  the 137 previously verified answers.
 - A question costs a median **10.6 s** locally; the same tokens on a hosted Llama 3.1 8B would cost
   about **$1.33 per 1,000 questions**.
 
@@ -150,7 +151,7 @@ and later calls skipping Llama without waiting. The answer ends with the list of
 ### Run the evaluation
 
 ```powershell
-uv run python -m bls_rag.agent.reliability_bench run       # all six arms, about an hour on the laptop
+uv run python -m bls_rag.agent.reliability_bench run       # all eight arms, about 75 minutes on the laptop
 uv run python -m bls_rag.agent.reliability_bench run --arms healthy main-down
 uv run python -m bls_rag.agent.reliability_bench summary   # rewrites artifacts/bench_results.md
 ```
@@ -169,5 +170,7 @@ stopped. The arms are described in [EVALUATION.md](EVALUATION.md).
 | `src/agent_harness/evaluate.py` | Bench arms with fallbacks, retries and faults; median and p95 latency, tokens, hosted-equivalent cost and reliability counts per arm. |
 | `src/agent_harness/cli.py`, `static/app.js` | The reliability options above; reliability events on the command line and the browser page. |
 | `src/bls_rag/agent/profile.py` | The BLS agent's fallback chain (`qwen2.5:3b`). |
-| `src/bls_rag/agent/reliability_bench.py` | This project's bench: six arms over experiment 03's 14 questions. |
-| `tests/test_reliability.py` | 15 offline tests: retries, backoff, classification, breaker states, shared breakers, fault injection, the agent surviving a dead model, and the bench's measures. |
+| `src/agent_harness/review.py`, `profile.py` | The stricter checker: no "verified" when a figure is asked for and none given, for a made-up citation, or for a guess (`ReviewRules.figure_question`, `hedges`). |
+| `src/bls_rag/agent/reliability_bench.py` | This project's bench: six arms over experiment 03's 14 questions, and two re-runs with the stricter checker. |
+| `scripts/recheck_answers.py` | Re-runs the checker on saved answers, without a model, to measure a checker change. |
+| `tests/test_reliability.py` | 18 offline tests: retries, backoff, classification, breaker states, shared breakers, fault injection, the agent surviving a dead model, the bench's measures, and the stricter checker. |

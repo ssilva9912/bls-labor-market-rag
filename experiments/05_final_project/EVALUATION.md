@@ -69,10 +69,11 @@ in total, instead of three per model call. So the fallback restores *availabilit
 **Two wrong answers were marked verified, both from the fallback.** This is the most important
 result. Qwen answered A04 with "the census division with the highest unemployment rate in 2024
 was Nevada, with a rate of [Q1][area]", and A11 by guessing that "p" means a page number. Neither
-contains a figure, and the checker verifies figures, not meaning, so both passed. The healthy,
+contains a figure to check, and the checker verifies figures, not meaning, so both passed. The healthy,
 flaky and fine-tuned arms had no wrong verified answers (19 of 19 verified answers were correct).
 The checker's limit was documented in experiment 03; the fallback is where it starts to matter,
-because a weaker model writes more answers without figures. See the reflection for the fix.
+because a weaker model writes more answers without figures. The checker was then made
+stricter; see [the stricter checker](#the-stricter-checker).
 
 **The fine-tuned model is not a better agent.** As the main model it got 10 of 14, one fewer than
 the base model, and the checker verified only 4 of its answers (all correct) against 7 for the
@@ -92,6 +93,40 @@ calls and two to three times the time per question for 11/14 instead of 5/14 cor
 **Latency.** The healthy agent's median is 10.6 s; the slowest questions (about 42 s) search the
 reports, where long pages go into the context. Retries add seconds; a fallback to the CPU adds
 tens of seconds per call.
+
+## The stricter checker
+
+After the bench, three rules were added to the checker (`agent_harness/review.py`), all generic
+and configurable in `ReviewRules`. An answer is not verified when:
+
+1. the question asks for a figure ("how many", "what was it", "what was the rate") and the answer
+   gives none;
+2. it cites something that is not an evidence id, such as `[area]`;
+3. it says it is guessing or going beyond its evidence ("likely refers", "based on common
+   practice", "without seeing").
+
+**On every saved answer.** `scripts/recheck_answers.py` re-runs the checker on saved answers
+without calling a model. Of the 137 answers the old checker verified (this bench, experiment 03's
+bench and its earlier runs), the new rules flag **4, and all 4 were scored wrong or partial**:
+this bench's A04 and A11 from the fallback, and two earlier Qwen answers (A02 with `[area]` and
+`[unemployment_rate_2024]` as citations, A11 with "likely refers"). **No answer scored correct
+lost its verification.**
+
+**Live, re-running two arms** with the same configuration (`healthy-strict`, `main-down-strict`):
+
+| Arm | Correct | Verified: correct / total | Median s | p95 s | Hosted $ per 1,000 |
+|---|---|---|---|---|---|
+| healthy | 11 / 14 | 7 / 7 | 10.6 | 42.2 | 1.33 |
+| healthy-strict | 11 / 14 | 7 / 7 | 14.4 | 44.9 | 1.29 |
+| main-down | 4 / 14 | 2 / 4 | 19.5 | 52.9 | 0.96 |
+| **main-down-strict** | **4 / 14** | **2 / 2** | 20.1 | 95.4 | 1.04 |
+
+With the main model down, Qwen again wrote the same two wrong answers. This time the checker
+sent both back for revision, Qwen could not fix them, and both were shown **NOT VERIFIED** with the
+problems listed. The revision cost time (A11 took 95 s instead of 53 s). With the healthy model,
+nothing changed: the same 11 correct and the same 7 verified answers, all correct. The healthy
+median moved from 10.6 s to 14.4 s with no new issues raised, which is run-to-run variation in
+how long the model researches, not the checker.
 
 ## Limits of this evaluation
 

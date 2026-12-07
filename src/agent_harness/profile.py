@@ -34,6 +34,14 @@ class ReviewRules:
     small_numbers: float = 10                   # whole numbers below this are counts or ordinals, not checked
     caveats: list[Caveat] = field(default_factory=list)
     require_trusted: bool = True                 # citing untrusted evidence makes an answer unverified
+    # Answers that cannot be checked figure by figure (final project): a question that asks for a figure must get
+    # one, and an answer that says it is guessing or going beyond its evidence is not verified.
+    figure_question: str = (r'\bhow (?:many|much)\b|\bwhat (?:was|is|were|are) (?:it|they)\b|'
+                            r'\b(?:what|which) (?:was|is|were|are) the (?:[\w-]+ ){0,4}?'
+                            r'(?:rate|wage|number|amount|level|difference|change|share|total|percentage)s?\b')
+    hedges: tuple[str, ...] = ('likely refers', 'probably', 'based on common practice', 'typically denotes',
+                               'without seeing', 'i cannot determine', 'i am not sure', "i'm not sure",
+                               'general knowledge')
 
 
 @dataclass
