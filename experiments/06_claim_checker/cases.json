@@ -1,0 +1,17 @@
+{
+  "about": "Test cases for the BLS claim checker. Each pairs a claim with one corpus page and the verdict a correct check gives. The page figures are the ones verified for the figure extractor (experiment 05). Kinds: supported (the page gives the claimed figure), contradicted (it gives a different one), unverifiable (it does not contain the figure).",
+  "cases": [
+    {"id": "S1", "kind": "supported", "file": "01_bls_state_unemployment_annual_2024.pdf", "page": 9, "claim": "Washington's unemployment rate averaged 4.5% in 2024.", "expect": "supported"},
+    {"id": "S2", "kind": "supported", "file": "02_bls_state_employment_unemployment_dec2024.pdf", "page": 11, "claim": "Washington's seasonally adjusted unemployment rate was 4.5 percent in December 2024.", "expect": "supported"},
+    {"id": "S3", "kind": "supported", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "claim": "Job openings stood at 7.6 million on the last business day of December 2024.", "expect": "supported"},
+    {"id": "S4", "kind": "supported", "file": "07_bls_employment_situation_dec2024.pdf", "page": 1, "claim": "U.S. employers added 256,000 jobs in December 2024.", "expect": "supported"},
+    {"id": "S5", "kind": "supported", "file": "05_bls_employment_projections_2024_2034.pdf", "page": 1, "claim": "The U.S. economy is projected to add 5.2 million jobs between 2024 and 2034.", "expect": "supported"},
+    {"id": "C1", "kind": "contradicted", "file": "02_bls_state_employment_unemployment_dec2024.pdf", "page": 11, "claim": "Washington's seasonally adjusted unemployment rate was 4.6% in December 2024.", "expect": "contradicted"},
+    {"id": "C2", "kind": "contradicted", "file": "01_bls_state_unemployment_annual_2024.pdf", "page": 9, "claim": "Washington's annual average unemployment rate was 4.5% in 2023.", "expect": "contradicted"},
+    {"id": "C3", "kind": "contradicted", "file": "03_bls_occupational_employment_wages_may2024.pdf", "page": 1, "claim": "Production workers earned an annual mean wage of $55,000 in May 2024.", "expect": "contradicted"},
+    {"id": "C4", "kind": "contradicted", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "claim": "Job openings rose to 8.1 million on the last business day of December 2024.", "expect": "contradicted"},
+    {"id": "C5", "kind": "contradicted", "file": "06_bls_metro_employment_unemployment_dec2024.pdf", "page": 1, "claim": "Unemployment rates were higher in December 2024 than a year earlier in 300 metropolitan areas.", "expect": "contradicted"},
+    {"id": "U1", "kind": "unverifiable", "file": "04_bls_business_employment_dynamics_q42024.pdf", "page": 1, "claim": "Seattle's B&O tax rate for service businesses was 1.75% in December 2024.", "expect": "unverifiable"},
+    {"id": "U2", "kind": "unverifiable", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "claim": "Oregon's annual average unemployment rate was 4.1% in 2024.", "expect": "unverifiable"}
+  ]
+}

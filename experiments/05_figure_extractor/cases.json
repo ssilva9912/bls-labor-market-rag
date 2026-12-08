@@ -1,0 +1,24 @@
+{
+  "about": "Test cases for the BLS figure extractor. Each names one page of a corpus PDF and the figure a correct answer contains (null: the page does not contain it). Expected values come from the experiment-01 references, checked against the PDFs. Kinds: table (a value read from a table row and column), prose (a value stated in a sentence), absent (the page does not contain it).",
+  "cases": [
+    {"id": "T1", "kind": "table", "file": "01_bls_state_unemployment_annual_2024.pdf", "page": 9, "question": "What was Washington's annual average unemployment rate for 2024?", "expect": 4.5},
+    {"id": "T2", "kind": "table", "file": "01_bls_state_unemployment_annual_2024.pdf", "page": 9, "question": "What was Washington's annual average unemployment rate for 2023?", "expect": 4.2},
+    {"id": "T3", "kind": "table", "file": "01_bls_state_unemployment_annual_2024.pdf", "page": 9, "question": "How many people were unemployed in Washington in 2024, annual average, in thousands?", "expect": 182},
+    {"id": "T4", "kind": "table", "file": "02_bls_state_employment_unemployment_dec2024.pdf", "page": 11, "question": "What was Washington's seasonally adjusted unemployment rate in December 2024?", "expect": 4.5},
+    {"id": "T5", "kind": "table", "file": "02_bls_state_employment_unemployment_dec2024.pdf", "page": 11, "question": "What was Washington's seasonally adjusted unemployment rate in November 2024?", "expect": 4.6},
+    {"id": "P1", "kind": "prose", "file": "03_bls_occupational_employment_wages_may2024.pdf", "page": 1, "question": "What was the annual mean wage for production occupations in May 2024?", "expect": 50090},
+    {"id": "P2", "kind": "prose", "file": "03_bls_occupational_employment_wages_may2024.pdf", "page": 1, "question": "What was the U.S. annual mean wage for all occupations in May 2024?", "expect": 67920},
+    {"id": "P3", "kind": "prose", "file": "04_bls_business_employment_dynamics_q42024.pdf", "page": 1, "question": "How large were private-sector gross job gains from September to December 2024?", "expect": 7.8},
+    {"id": "P4", "kind": "prose", "file": "04_bls_business_employment_dynamics_q42024.pdf", "page": 1, "question": "How large were private-sector gross job losses from September to December 2024?", "expect": 7.5},
+    {"id": "P5", "kind": "prose", "file": "05_bls_employment_projections_2024_2034.pdf", "page": 1, "question": "How many jobs is the U.S. economy projected to add from 2024 to 2034?", "expect": 5.2},
+    {"id": "P6", "kind": "prose", "file": "05_bls_employment_projections_2024_2034.pdf", "page": 1, "question": "What total U.S. employment is projected for 2034?", "expect": 175.2},
+    {"id": "P7", "kind": "prose", "file": "06_bls_metro_employment_unemployment_dec2024.pdf", "page": 1, "question": "In how many metropolitan areas was the unemployment rate higher in December 2024 than a year earlier?", "expect": 266},
+    {"id": "P8", "kind": "prose", "file": "07_bls_employment_situation_dec2024.pdf", "page": 1, "question": "By how much did total nonfarm payroll employment increase in December 2024?", "expect": 256000},
+    {"id": "P9", "kind": "prose", "file": "07_bls_employment_situation_dec2024.pdf", "page": 1, "question": "What was the U.S. unemployment rate in December 2024?", "expect": 4.1},
+    {"id": "P10", "kind": "prose", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "question": "How many job openings were there on the last business day of December 2024?", "expect": 7.6},
+    {"id": "P11", "kind": "prose", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "question": "How many hires were there in December 2024?", "expect": 5.5},
+    {"id": "A1", "kind": "absent", "file": "04_bls_business_employment_dynamics_q42024.pdf", "page": 1, "question": "What was Seattle's city B&O tax rate for service businesses in December 2024?", "expect": null},
+    {"id": "A2", "kind": "absent", "file": "08_bls_job_openings_turnover_dec2024.pdf", "page": 1, "question": "What was Washington's annual average unemployment rate for 2024?", "expect": null},
+    {"id": "A3", "kind": "absent", "file": "07_bls_employment_situation_dec2024.pdf", "page": 1, "question": "What was the annual mean wage for registered nurses in May 2024?", "expect": null}
+  ]
+}
