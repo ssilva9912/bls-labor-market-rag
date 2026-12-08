@@ -120,6 +120,21 @@ The bench results in the evaluation were measured before the fixes from this tes
 - The model once ran a made-up expression, `(123456 - 98765) / 98765 * 100`, unrelated to the
   question. It was not cited, so it cost one call and nothing else.
 
+**A last round before submission.** Three questions the data cannot answer (Nevada's rate in
+2026, Toronto's rate in December 2024, median weekly pay in 2025) were all declined, in 5 to 32
+seconds. With the fine-tuned adapter as the main model, Nevada's December 2024 rate came back
+verified (5.7 percent, 15 s), but "How many jobs did health care add in December 2024?" was
+declined. Re-asked with the base model, it was declined the same way: both models queried the state
+unemployment table for "health care" and never searched the reports, where The Employment
+Situation gives the figure. Declining is the safe failure, but it shows that a number question
+sends the model to SQL even when no table holds the answer. A line in the research prompt saying
+which subjects only the reports cover would be the next thing to try, checked against the bench.
+With a saved memory ("I benchmark wages for software developers in Seattle"), "What do software
+developers earn?" gave the national wages with no word that the data has no Seattle figure. It then
+added a meaningless "difference" between the annual and hourly wage, using 2,080 hours a year. The
+checker caught it (*2080 is not a figure from the evidence*), so the answer showed as *Not
+verified* rather than passing as fact.
+
 ## Lessons learned
 
 1. **Reliability is mostly about failing well.** Retrying is the easy part. The value is in
