@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agent_harness import Profile, ReviewRules
-from agent_harness.engine import Agent, evidence_block
+from agent_harness.engine import Agent, drop_meta_notes, evidence_block
 from agent_harness.evaluate import score
 from agent_harness.llm import ModelUnavailable, text_tool_calls
 from agent_harness.review import figures, review, sentences
@@ -191,6 +191,23 @@ class AgentTests(Built, unittest.TestCase):
                              {'content': 'DONE'}, {'content': "Washington's 2024 rate was 4.5 percent [Q1]."}]).run('Rate?')
         self.assertEqual((result.status, result.tool_calls, result.revised), ('verified', 1, False))
         self.assertEqual(result.sources, ['01_bls_state_unemployment_annual_2024.pdf p. 9'])
+
+    @patch('agent_harness.engine.Ollama', FakeOllama)
+    def test_research_ends_when_every_call_repeats_and_revision_notes_are_dropped(self):
+        query = tool('run_sql', query="SELECT area, unemployment_rate_2024 FROM state_unemployment_annual "
+                                      "WHERE area = 'Washington'")
+        result = self.agent([query, query,   # the second reply only repeats: research ends without another turn
+                             {'content': "Washington's 2024 rate was 4.5 percent [Q1].\n\nNote: I've kept the "
+                                         'original answer as it was not entirely rejected.'}]).run('Rate?')
+        self.assertEqual((result.status, result.tool_calls, result.model_calls), ('verified', 1, 3))
+        self.assertEqual(result.answer, "Washington's 2024 rate was 4.5 percent [Q1].")
+        self.assertIn('stopped: every call repeated one already made', [s.get('say') for s in result.trace])
+
+    def test_only_notes_about_the_answer_are_dropped(self):
+        answer = 'Nevada was 5.7 percent [Q1].\n\nNote: December 2024 values are preliminary.'
+        self.assertEqual(drop_meta_notes(answer), answer)
+        self.assertEqual(drop_meta_notes(answer + '\n\nNote: The answer now correctly mentions that.'), answer)
+        self.assertEqual(drop_meta_notes('The checker said so.'), 'The checker said so.')  # the first paragraph stays
 
     @patch('agent_harness.engine.Ollama', FakeOllama)
     def test_a_follow_up_still_runs_when_the_helper_model_is_down(self):

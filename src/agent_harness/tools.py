@@ -304,9 +304,17 @@ class Toolbox:
         self.counts[prefix] = self.counts.get(prefix, 0) + 1
         return f'{prefix}{self.counts[prefix]}'
 
+    @staticmethod
+    def _key(name: str, arguments: dict) -> str:
+        return f'{name} {sorted((k, str(v)) for k, v in (arguments or {}).items())}'
+
+    def is_repeat(self, name: str, arguments: dict) -> bool:
+        """True if this exact call was already made (and answered) in this run."""
+        return self._key(name, arguments) in self.seen
+
     def call(self, name: str, arguments: dict) -> str:
         """Run a tool; return the text the model sees (evidence ids included, or an error to fix)."""
-        key = f'{name} {sorted((k, str(v)) for k, v in arguments.items())}'
+        key = self._key(name, arguments)
         if key in self.seen:
             return (f'You already made this exact call; its result is above ({self.seen[key]}). Change the request '
                     'or reply DONE.')

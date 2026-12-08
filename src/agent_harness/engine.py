@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import json
+import re
 import time
 from dataclasses import asdict, dataclass, field
 
@@ -198,14 +199,17 @@ class Agent:
                         trace.append({'step': 'research', 'say': (reply.get('content') or '').strip()[:300]})
                         messages.append({'role': 'assistant', 'content': reply.get('content') or 'DONE'})
                         return
+                    if all(toolbox.is_repeat(*call_parts(c)) for c in calls):
+                        # Nothing new to learn. Answering each repeat with "you already made this call" only
+                        # invited more: once the agent spent its whole tool budget on repeats and then declined
+                        # a question its evidence answered.
+                        trace.append({'step': 'research', 'say': 'stopped: every call repeated one already made'})
+                        note('research', f'stopped: {len(calls)} repeated call(s)')
+                        messages.append({'role': 'assistant', 'content': 'DONE'})
+                        return
                     messages.append({'role': 'assistant', 'content': reply.get('content', ''), 'tool_calls': calls})
                     for call in calls:
-                        name, arguments = call['function']['name'], call['function'].get('arguments') or {}
-                        if isinstance(arguments, str):
-                            try:
-                                arguments = json.loads(arguments or '{}')
-                            except ValueError:
-                                arguments = {}
+                        name, arguments = call_parts(call)
                         tool_calls += 1
                         before = len(toolbox.evidence)
                         output = (send(name, arguments) if tool_calls <= MAX_TOOL_CALLS
@@ -275,8 +279,8 @@ class Agent:
                                + '\n'.join(f'- {m}' for m in memories))
                 prompt += f'\n\nQuestion: {standalone}\nAnswer the question from the evidence above.'
                 emit({'kind': 'phase', 'phase': 'revise' if feedback else 'write'})
-                return (client.chat([{'role': 'system', 'content': write_prompt(profile)},
-                                     {'role': 'user', 'content': prompt}]).get('content') or '').strip()
+                return drop_meta_notes(client.chat([{'role': 'system', 'content': write_prompt(profile)},
+                                                    {'role': 'user', 'content': prompt}]).get('content') or '')
 
             context = '\n'.join(memories)
             research(MAX_TURNS)                                                     # 1. research
@@ -309,6 +313,34 @@ class Agent:
                       self.helper_model, helper.calls if helper else 0, [guarding.asdict(c) for c in checks],
                       guard.version if guard is not None else '', sent, getattr(client, 'prompt_tokens', 0)
                       + getattr(helper, 'prompt_tokens', 0), events, served_by(client, helper))
+
+
+def call_parts(call: dict) -> tuple[str, dict]:
+    """(tool name, arguments) of a model's tool call; arguments sent as a JSON string are parsed."""
+    name, arguments = call['function']['name'], call['function'].get('arguments') or {}
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments or '{}')
+        except ValueError:
+            arguments = {}
+    return name, arguments if isinstance(arguments, dict) else {}
+
+
+# A paragraph about the answer itself rather than the question: the model's own revision notes,
+# such as "Note: I've kept the original answer as it was not entirely rejected."
+META = re.compile(r'\b(?:(?:the|this|my|previous|original|revised|first|earlier) (?:answer|draft|response)|'
+                  r'checker|reviewer|rejected|feedback)\b', re.I)
+
+
+def drop_meta_notes(answer: str) -> str:
+    """The answer without paragraphs (after the first) that talk about the answer or the review.
+
+    Twice in exploratory testing a revised answer ended with such a note, shown to the user as part of
+    the answer. A note on the data ("Note: December values are preliminary.") is kept.
+    """
+    paragraphs = [p for p in re.split(r'\n\s*\n', answer.strip()) if p.strip()]
+    kept = paragraphs[:1] + [p for p in paragraphs[1:] if not META.search(p)]
+    return '\n\n'.join(kept)
 
 
 def served_by(*clients) -> dict:

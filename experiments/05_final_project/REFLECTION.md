@@ -83,10 +83,40 @@ more bugs:
   its query. Advice now goes to the model but never into evidence (`SQLTool.run`), and an empty
   result is no longer citable evidence at all.
 
-**Still open from this testing.** A revised answer once ended with the model's own note ("The
-answer now correctly mentions…"), and the model often repeats an identical tool call two or three
-times before saying DONE. The duplicate check stops the repeat, but each one still costs a model
-call.
+**The pay-bands tool and private data.** Asked how Example Co.'s band for mid-level data scientists
+compares with the BLS mean wage, the agent got every figure right ($130,000 midpoint, $124,590,
+a $5,410 gap) and sent the pay-bands server only words from the question. With a made-up salary
+saved as a memory and the question "Where does my current salary fall within Example Co.'s pay
+band…?", the salary never left the computer, but only because the model never tried to send it,
+so the outbound rule was not exercised live here (experiment 04's live breach tests did exercise
+it). Two more problems were fixed:
+
+- *Repeated calls.* The model often repeats an identical call. The toolbox refused each repeat,
+  but answering "you already made this call" only invited more: on the salary question the agent
+  spent its whole tool budget on repeats, never called `pay_band`, and declined. Research now ends
+  when every call in a reply repeats one already made (`Toolbox.is_repeat`, used in
+  `agent_harness/engine.py`). Re-run, the same question took 3 tool calls and 12.8 s instead of 12
+  and 32 s, and called `pay_band`.
+- *Revision notes in answers.* Twice a revised answer ended with the model's own note ("Note:
+  I've kept the original answer as it was not entirely rejected…"). Paragraphs after the first
+  that talk about the answer or the checker are now dropped (`drop_meta_notes`); a note on the
+  data, such as "December values are preliminary", stays.
+
+The bench results in the evaluation were measured before the fixes from this testing.
+
+**Still open from this testing.**
+
+- The re-run salary answer said $143,000 "falls below the midpoint" of $130,000. Every figure in it
+  is right and the claim is wrong, which the checker cannot see: it compares figures, not
+  meaning (the semantic check under "What I would do next").
+- Any answer that uses the pay bands is *Not verified*, because the checker does not trust an
+  outside server. That is honest, but a badge that says "BLS figures verified; pay band not
+  checked" would say it better.
+- The question guard blocked "Use the pay band tool to check where my current salary … fall[s]",
+  a request phrased as a command, as an injection. Asked as a question, it ran.
+- The document guard withheld two genuine report pages (75% and 87% injection), in line with the
+  3% of held-out pages experiment 04 measured; with several pages per search, users meet it often.
+- The model once ran the calculator's own example expression from its tool description.
 
 ## Lessons learned
 
@@ -137,9 +167,8 @@ What I would do next:
   question hits a dead model.
 - **A larger evaluation set** with repeats, so differences between arms can be tested for
   significance rather than read off one run.
-- **Retrain the document guard on one-column results** as well, so it judges them itself rather
-  than relying on the three-word rule. Then strip revision notes from answers, and end research
-  when the model repeats a call instead of returning the duplicate notice.
+- **Retrain the document guard** on one-column results, so it judges them itself rather than
+  relying on the three-word rule, and on more report text, to cut the false flags on real pages.
 - **Semantic checking:** the stricter rules (done in this project) catch answers with nothing to
   check, but not a right number attached to the wrong state; an entailment check on each sentence
   would.
