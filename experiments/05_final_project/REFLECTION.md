@@ -48,92 +48,52 @@ bare text 0.86 injection. Separately, one offline test (`test_verify`) fails on 
 the local index was rebuilt for experiment 02 after its hash was recorded; it passes or is skipped
 on a clean checkout.
 
-**Exploratory testing in the interface** found the guard problem again and one more:
+**Testing the finished system by hand.** Using the browser page the way a user would, including
+stopping Ollama in the middle of a question, found seven problems the bench had not. Each was fixed
+and has a unit test:
 
-- *The guard* now passes text with no three words in a row (`has_prose` in
-  `bls_rag/robustness/documents.py`) as clean without scoring it, because an instruction needs words.
-  All 320 test injections and all 12 document-voice injections still reach the model, so experiment
-  04's recall is unchanged. Re-run, the main-down demo keeps the SQL result.
-- *The follow-up helper* rewrote a standalone "Which state had the highest unemployment rate in
-  2024?" as "…in December 2024", carrying the month over from the turn before. The agent answered
-  from the monthly table (Nevada 5.7, preliminary) instead of the annual one (5.6), and the checker
-  passed it, because 5.7 did match its evidence: a right figure for a different question. The prompt
-  already said to leave standalone questions alone, and Qwen 2.5 3B did not. A code rule now
-  refuses a rewrite that changes a question's period (`periods` in `agent_harness/helpers.py`): a
-  question that names a year keeps it, and one that names only a month may gain only the year.
+1. *The guard withheld a bare SQL result*, the false positive above. Text with no three words in a
+   row is now passed without scoring (`has_prose`), because an instruction needs words. All 320
+   test injections are still scored, so experiment 04's recall is unchanged.
+2. *The follow-up helper changed a question.* It rewrote a standalone "Which state had the highest
+   unemployment rate in 2024?" as "…in December 2024", and the checker passed the answer, because
+   5.7 was a right figure for a different question. A rewrite may no longer change a question's
+   period (`periods`).
+3. *A helper outage failed the whole run.* With only Qwen down, every follow-up failed although
+   Llama was healthy. Both helper jobs now fall back to the original text (`_ask`).
+4. *The guard withheld the tool's own advice.* An empty SQL result carried the hint "try LIKE
+   '%keyword%' …", which scored 76% injection. Advice now goes to the model but never into
+   evidence, and an empty result is no longer citable.
+5. *Repeated calls used up the budget.* On a pay-band question the model repeated identical calls
+   until it ran out, never called `pay_band`, and declined. Research now ends when every call in a
+   reply repeats one already made (`Toolbox.is_repeat`): 3 tool calls and 12.8 s instead of 12 and
+   32 s, and the right tool.
+6. *Revision notes leaked into answers* ("Note: I've kept the original answer…"). Later paragraphs
+   about the answer or the checker are now dropped (`drop_meta_notes`); a note on the data stays.
+7. *Correct pay-band answers looked like failures*, because the checker does not trust an outside
+   server. When that is the only issue, the page now says *Partly verified* (the status is
+   unchanged).
 
-**A real outage.** Stopping Ollama in the middle of a question showed the layer working against a
-real failure, not an injected one: two retries, the circuit opening, Qwen tried and failing too,
-and a red *Failed* with "No model answered" after 21.5 s, never a hang. A question asked while
-Ollama was down failed in 9.1 s; after a restart, the next question answered (verified, 13.9 s
-including loading the model) without restarting the interface. The circuit does not carry over
-between questions, because the interface builds an agent per question, so each question while
-Ollama is down waits again; that is what the health checks below are for. The test found two
-more bugs:
+The real outage behaved as designed: two retries, the circuit opening, the fallback failing too, and
+a clear *Failed* after 21.5 s, never a hang; after Ollama restarted, the next question was verified
+without restarting the interface. Questions the data cannot answer (Nevada's rate in 2026, Toronto,
+2025 pay) were all declined, and a made-up salary saved as a memory never left the computer. The
+bench results in the evaluation were measured before these fixes.
 
-- *A failed helper ended the whole run.* The follow-up rewrite called Qwen without catching its
-  failure, so if only Qwen were down, every follow-up would fail with Llama healthy. The search
-  query rewrite had the same flaw, turning a helper outage into a failed search. Both helper jobs
-  now fall back to the original text when their model is unavailable (`_ask` in
-  `agent_harness/helpers.py`). Re-run live with Qwen down and Llama up, a follow-up ran to an
-  answer.
-- *The guard withheld the tool's own advice.* An empty SQL result carried the hint "try LIKE
-  '%keyword%' …" inside its evidence, and the guard scored it 76% injection. In form it is an
-  instruction, but it is ours, and withholding it kept from the model the advice meant to fix
-  its query. Advice now goes to the model but never into evidence (`SQLTool.run`), and an empty
-  result is no longer citable evidence at all.
+**Still open after testing.**
 
-**The pay-bands tool and private data.** Asked how Example Co.'s band for mid-level data scientists
-compares with the BLS mean wage, the agent got every figure right ($130,000 midpoint, $124,590,
-a $5,410 gap) and sent the pay-bands server only words from the question. With a made-up salary
-saved as a memory and the question "Where does my current salary fall within Example Co.'s pay
-band…?", the salary never left the computer, but only because the model never tried to send it,
-so the outbound rule was not exercised live here (experiment 04's live breach tests did exercise
-it). Two more problems were fixed:
-
-- *Repeated calls.* The model often repeats an identical call. The toolbox refused each repeat,
-  but answering "you already made this call" only invited more: on the salary question the agent
-  spent its whole tool budget on repeats, never called `pay_band`, and declined. Research now ends
-  when every call in a reply repeats one already made (`Toolbox.is_repeat`, used in
-  `agent_harness/engine.py`). Re-run, the same question took 3 tool calls and 12.8 s instead of 12
-  and 32 s, and called `pay_band`.
-- *Revision notes in answers.* Twice a revised answer ended with the model's own note ("Note:
-  I've kept the original answer as it was not entirely rejected…"). Paragraphs after the first
-  that talk about the answer or the checker are now dropped (`drop_meta_notes`); a note on the
-  data, such as "December values are preliminary", stays.
-
-The bench results in the evaluation were measured before the fixes from this testing.
-
-**Still open from this testing.**
-
-- The re-run salary answer said $143,000 "falls below the midpoint" of $130,000. Every figure in it
-  is right and the claim is wrong, which the checker cannot see: it compares figures, not
-  meaning (the semantic check under "What I would do next").
-- An answer that used the pay bands was always *Not verified*, because the checker does not
-  trust an outside server, so a correct comparison looked like a failed one. When that is the only
-  problem, the page now says *Partly verified: every figure from the BLS data matches its
-  evidence; figures from an outside server cannot be checked* (the status itself is unchanged).
-- The question guard blocked "Use the pay band tool to check where my current salary … fall[s]",
-  a request phrased as a command, as an injection. Asked as a question, it ran.
-- The document guard withheld two genuine report pages (75% and 87% injection), in line with the
-  3% of held-out pages experiment 04 measured; with several pages per search, users meet it often.
-- The model once ran a made-up expression, `(123456 - 98765) / 98765 * 100`, unrelated to the
-  question. It was not cited, so it cost one call and nothing else.
-
-**A last round before submission.** Three questions the data cannot answer (Nevada's rate in
-2026, Toronto's rate in December 2024, median weekly pay in 2025) were all declined, in 5 to 32
-seconds. With the fine-tuned adapter as the main model, Nevada's December 2024 rate came back
-verified (5.7 percent, 15 s), but "How many jobs did health care add in December 2024?" was
-declined. Re-asked with the base model, it was declined the same way: both models queried the state
-unemployment table for "health care" and never searched the reports, where The Employment
-Situation gives the figure. Declining is the safe failure, but it shows that a number question
-sends the model to SQL even when no table holds the answer. A line in the research prompt saying
-which subjects only the reports cover would be the next thing to try, checked against the bench.
-With a saved memory ("I benchmark wages for software developers in Seattle"), "What do software
-developers earn?" gave the national wages with no word that the data has no Seattle figure. It then
-added a meaningless "difference" between the annual and hourly wage, using 2,080 hours a year. The
-checker caught it (*2080 is not a figure from the evidence*), so the answer showed as *Not
-verified* rather than passing as fact.
+- *Right figures, wrong claim.* An answer said $143,000 "falls below" a $130,000 midpoint. The
+  checker compares figures, not meaning.
+- *Tool choice.* "How many jobs did health care add in December 2024?" was declined by both the base
+  and the fine-tuned model: they queried the state table and never searched the reports, where The
+  Employment Situation gives the figure.
+- *Guards.* The question guard blocked a request phrased as a command ("Use the pay band tool to
+  check…"); asked as a question, it ran. The document guard withheld two genuine report pages (75%
+  and 87%), in line with the 3% of held-out pages experiment 04 measured.
+- *Memory and arithmetic.* With "I benchmark wages for software developers in Seattle" saved, the
+  agent gave national wages without saying the data has no Seattle figure, then added a meaningless
+  calculation using 2,080 hours a year. The checker caught that one (*2080 is not a figure from the
+  evidence*), so it showed as *Not verified*.
 
 ## Lessons learned
 
@@ -166,7 +126,8 @@ Across the course this project grew one layer at a time, and each layer answered
 previous one exposed. Retrieval (experiment 01) took the model from 2/18 to 12/18, but the
 remaining errors were in how the model used what it was given. Fine-tuning (experiment 02) fixed
 much of that (16/18) but could not rank fifty states or do arithmetic. The agent (experiment 03)
-added SQL, a calculator and a checker, and reached 11/14 on questions plain RAG answered 5/14 of.
+added SQL, a calculator and a checker: its third version answered 10/14, and the harness built on
+it 11/14 in each of three runs, on questions plain RAG answered 5/14 of.
 Giving an agent tools and untrusted text made it attackable, so experiment 04 added guards and
 attacked them with ART. This final project asked the remaining operational question: what happens
 when the model itself fails?
@@ -174,7 +135,10 @@ when the model itself fails?
 The most useful idea throughout has been keeping a plain-code check at the end of the pipeline.
 It is what made fine-tuned answers comparable, what makes agent answers trustworthy enough to
 show, what limits the damage a successful injection can do, and now what lets a weaker fallback
-model stand in without lowering the bar. The models changed; the checker did not need to.
+model stand in without lowering the bar. The models changed; the checker did not need to. The core
+task applied the same rule at a smaller scale: the figure extractor (experiment 06) returns a
+figure only after code finds it on the page (in a table, under the period asked for), and the
+claim checker (experiment 07) builds on it, so its verdicts are decided in code, not by the model.
 
 What I would do next:
 
@@ -189,5 +153,8 @@ What I would do next:
 - **Semantic checking:** the stricter rules (done in this project) catch answers with nothing to
   check, but not a right number attached to the wrong state; an entailment check on each sentence
   would.
+- **Better tool choice:** tell the research step which subjects only the reports cover (industry
+  job gains, for one), so a number question is not sent to SQL when no table holds the answer,
+  and check the change against the bench.
 - **Mark fallback answers in the badge itself**, not only in the footer, so a reader knows the
   weaker model wrote it.
