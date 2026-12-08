@@ -50,6 +50,13 @@ class CompareTests(unittest.TestCase):
         self.assertTrue(compare('7.6 million', '7,612,000', None))      # equal at the claim's precision
         self.assertTrue(compare('$50,090', '$50,090', 'dollars'))
 
+    def test_a_unit_scales_the_page_value_only_when_the_page_says_so(self):
+        sentence = 'Total nonfarm payroll employment increased by 256,000 in December.'
+        self.assertTrue(compare('256,000', '256,000', 'thousands', sentence))   # the S4 case: no double scaling
+        table = 'Table B-1. Employees on nonfarm payrolls (in thousands) Total nonfarm 159,486'
+        self.assertTrue(compare('159.5 million', '159,486', 'thousands', table))
+        self.assertFalse(compare('159.5 million', '159,486', 'thousands', sentence))
+
     def test_different_figures(self):
         self.assertFalse(compare('4.6%', '4.5', 'percent'))
         self.assertFalse(compare('8.1 million', '7.6 million', 'million'))

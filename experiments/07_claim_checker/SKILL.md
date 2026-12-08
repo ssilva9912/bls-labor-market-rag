@@ -90,8 +90,12 @@ result = check_claim("Washington's unemployment rate averaged 4.5% in 2024.", pa
 print(result.verdict, '|', result.explanation)
 ```
 
-Real-run examples will be added when the evaluation is finished: one `supported`, one
-`contradicted` and one `unverifiable`. In the partial run, this claim was `supported` in 3 of 3 runs.
+In the evaluation this claim (S1) was `supported` in 3 of 3 runs. Two more real results:
+
+- C1, "Washington's seasonally adjusted unemployment rate was 4.6% in December 2024": `contradicted`,
+  "The page gives 4.5; the claim says 4.6%."
+- U1, "Seattle's B&O tax rate for service businesses was 1.75% in December 2024": `unverifiable`,
+  "The page does not contain this figure."
 
 ## Error Handling
 

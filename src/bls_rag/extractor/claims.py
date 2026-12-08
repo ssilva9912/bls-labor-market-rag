@@ -72,21 +72,29 @@ def figures(text: str) -> list[str]:
     return [n for n in core.NUMERAL.findall(text or '') if not YEAR.match(n.replace(',', ''))]
 
 
-def magnitude(value: str, unit: str | None = None) -> tuple[float, int, float] | None:
-    """(numeral, decimals written, scale) for "7.6 million" -> (7.6, 1, 1e6); None without a number."""
+def magnitude(value: str, unit: str | None = None, page: str = '') -> tuple[float, int, float] | None:
+    """(numeral, decimals written, scale) for "7.6 million" -> (7.6, 1, 1e6); None without a number.
+
+    The scale comes from the value's own words, which the extractor keeps as written ("7.6 million").
+    A separate unit counts only if the page says so, as a table header does ("in thousands"): the
+    model once labelled the sentence figure "256,000" with the unit "thousands", and scaling it again
+    turned a supported claim into a contradicted one.
+    """
     match = core.NUMERAL.search(value or '')
     if not match:
         return None
     written = match.group(0).replace(',', '')
     decimals = len(written.split('.')[1]) if '.' in written else 0
-    words = f'{value} {unit or ""}'.lower()
-    scale = next((s for word, s in SCALE.items() if word in words), 1.0)
-    return float(written), decimals, scale
+    scale = next((s for word, s in SCALE.items() if word in (value or '').lower()), None)
+    if scale is None and unit:
+        scale = next((s for word, s in SCALE.items() if word in unit.lower()
+                      and re.search(rf'\bin {word}s?\b', page or '', re.I)), None)
+    return float(written), decimals, scale or 1.0
 
 
-def compare(claimed: str, page_value: str, page_unit: str | None) -> bool:
+def compare(claimed: str, page_value: str, page_unit: str | None, page: str = '') -> bool:
     """Equal at the precision the claim was written: "7.6 million" matches 7.6 million and 7,612,000."""
-    c, p = magnitude(claimed), magnitude(page_value, page_unit)
+    c, p = magnitude(claimed), magnitude(page_value, page_unit, page)
     if c is None or p is None:
         return False
     number, decimals, scale = c
@@ -171,7 +179,7 @@ def check_claim(claim: str, page_text: str, source: str = '', chat: Callable[[li
         result.explanation = 'The page does not contain this figure.'
         return done(result)
     result.page_value, result.quote = extraction.value, extraction.quote
-    if compare(claimed, extraction.value, extraction.unit):
+    if compare(claimed, extraction.value, extraction.unit, page_text):
         result.verdict = 'supported'
         result.explanation = f'The page gives {extraction.value}, matching the claim\'s {claimed}.'
     else:

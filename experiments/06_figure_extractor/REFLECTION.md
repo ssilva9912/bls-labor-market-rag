@@ -80,8 +80,8 @@ period, so it changed nothing for sentence answers.
 **Reused: a second skill.** The extractor is now the reading step of a claim checker
 ([../07_claim_checker](../07_claim_checker/)), which decides in code whether a statistical claim is
 supported by a page. Building on a function that never returns an unchecked figure meant the new
-skill inherited that guarantee for free. Its code and unit tests are done; its evaluation is still
-in progress.
+skill inherited that guarantee for free. Its evaluation scored 32 of 36 runs
+correct with no false verdicts, after it found a unit-scaling bug in the comparison.
 
 The main lesson matches the rest of this project: an LLM is useful for reading, but what makes the
 function dependable is the code around it, which decides what it is allowed to return.

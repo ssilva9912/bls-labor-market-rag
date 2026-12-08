@@ -10,7 +10,7 @@ against the official source in a few seconds, and shows its working.
 | Skill file | [SKILL.md](SKILL.md) |
 | Working implementation | [`src/bls_rag/extractor/claims.py`](../../src/bls_rag/extractor/claims.py), on top of the [figure extractor](../06_figure_extractor/) |
 | Documentation | this file |
-| Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) (partial; see Status) |
+| Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) (see Results) |
 
 ## How it works
 
@@ -83,16 +83,35 @@ There are 10 unit tests, using a scripted stand-in for the model. They cover:
 The evaluation runs the 12 claims in `cases.json` three times each, saving after every case.
 `--resume` and `--cpu` work as for the extractor.
 
-## Status: evaluation in progress
+## Results
 
-The code and its 10 unit tests are complete and passing. The evaluation is unfinished:
-- **S1 to S3 ran, all correct** (`supported` in 3 of 3 runs each).
-- **S4 and S5 gave unexpected verdicts** (`contradicted` and `unverifiable` where `supported` is right),
-  which have not been investigated yet.
-- **From C1 on, the run lost its model server** (the session hosting it ended), and every check
-  reported "The model server could not be reached". That is the graceful error handling working, but
-  it is not a result.
+12 claims, three runs each, `llama3.1:8b` on the GPU ([artifacts/results.json](artifacts/results.json)):
 
-So [artifacts/results.json](artifacts/results.json) is a partial record, not a measurement. This
-skill is an extra, built on the core task; the core task submission is the
+| | Result |
+|---|---|
+| Correct | **32 of 36** (89%) |
+| By kind | supported 14/15, contradicted 12/15, unverifiable 6/6 |
+| False `supported` (a wrong claim passed) | **0** |
+| False `contradicted` (a true claim failed) | **0** |
+| Same verdict in all three runs | 11 of 12 claims |
+| Model calls / seconds per check | 2.1 / 5.0 s |
+
+The four misses, all in the safe direction:
+
+- **C5, 3 of 3 runs: an error.** "Unemployment rates were higher … in 300 metropolitan areas" is a
+  count of areas, and the model could not restate it as a question with one figure, so the check
+  stopped with "The model could not turn the claim into a checkable question" instead of a verdict.
+- **S2, 1 of 3 runs: `unverifiable`** instead of `supported`. The extractor's model twice gave a
+  `number` (181,451) that did not match its own `value` (4.5), the extractor refused it, and the
+  claim was left unverifiable rather than judged on a wrong figure.
+
+**A bug the evaluation found.** The first full run scored 30 of 36: claim S4 ("U.S. employers added
+256,000 jobs in December 2024") came out `contradicted` in 3 of 3 runs, while the explanation read
+"The page gives 256,000; the claim says 256,000". The model had labelled the sentence figure with
+the unit "thousands", and the comparison scaled it again, to 256 million. The scale now comes from
+the value's own words; a separate unit counts only when the page says so, as a table header does
+("in thousands"). A unit test covers both cases. An earlier, partial run, cut short when its model
+server went away, is replaced by this one.
+
+This skill is an extra, built on the core task; the core task submission is the
 [figure extractor](../06_figure_extractor/).
