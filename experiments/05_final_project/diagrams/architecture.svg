@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1185" width="1400" height="1185" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>BLS labor-market agent: system architecture</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="1400" height="1185" fill="#ffffff"/>
+<text x="40" y="44" font-size="24" font-weight="700" fill="#0f172a" text-anchor="start">BLS labor-market agent: system architecture</text>
+<text x="40" y="70" font-size="15" font-weight="400" fill="#475569" text-anchor="start">Everything runs on one laptop through Ollama. Colours show which assignment built each part.</text>
+<rect x="470" y="95" width="460" height="60" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="700.0" y="120.5" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">You ask a question</text>
+<text x="700.0" y="140.0" text-anchor="middle" font-size="15" font-weight="400" fill="#0f172a">command line · browser page · Gradio · Streamlit</text>
+<path d="M700 155 V187" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="470" y="190" width="460" height="62" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="700.0" y="216.5" text-anchor="middle" font-size="15" font-weight="700" fill="#451a03">Question guard</text>
+<text x="700.0" y="236.0" text-anchor="middle" font-size="15" font-weight="400" fill="#451a03">MiniLM embedding + small network; blocks injections</text>
+<rect x="1030" y="190" width="300" height="62" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="1180.0" y="216.5" text-anchor="middle" font-size="15" font-weight="700" fill="#4c0519">Refused, with the reason</text>
+<text x="1180.0" y="236.0" text-anchor="middle" font-size="15" font-weight="400" fill="#4c0519">badge: Blocked</text>
+<path d="M930 221 H1027" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="948" y="213" font-size="13" fill="#334155" text-anchor="start" font-style="italic">injection</text>
+<path d="M700 252 V284" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="710" y="274" font-size="13" fill="#334155" text-anchor="start" font-style="italic">clean</text>
+<rect x="470" y="287" width="460" height="62" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="700.0" y="313.5" text-anchor="middle" font-size="15" font-weight="700" fill="#052e16">Follow-up rewrite</text>
+<text x="700.0" y="333.0" text-anchor="middle" font-size="15" font-weight="400" fill="#052e16">helper model turns &quot;and Oregon?&quot; into a full question</text>
+<path d="M700 349 V375 H380 V437" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="40" y="395" width="1320" height="400" rx="16" fill="#dcfce7" fill-opacity="0.35" stroke="#15803d" stroke-width="2.5"/>
+<text x="58" y="421" font-size="16" font-weight="700" fill="#15803d">Agent harness (assignment 4)</text>
+<rect x="80" y="440" width="330" height="96" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="245.0" y="473.8" text-anchor="middle" font-size="15" font-weight="700" fill="#052e16">Research</text>
+<text x="245.0" y="493.2" text-anchor="middle" font-size="15" font-weight="400" fill="#052e16">the model chooses tools</text>
+<text x="245.0" y="512.8" text-anchor="middle" font-size="15" font-weight="400" fill="#052e16">up to 6 turns and 10 tool calls</text>
+<rect x="535" y="440" width="330" height="96" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="700.0" y="473.8" text-anchor="middle" font-size="15" font-weight="700" fill="#052e16">Write</text>
+<text x="700.0" y="493.2" text-anchor="middle" font-size="15" font-weight="400" fill="#052e16">answers from numbered evidence only,</text>
+<text x="700.0" y="512.8" text-anchor="middle" font-size="15" font-weight="400" fill="#052e16">an evidence id after every figure</text>
+<rect x="990" y="440" width="330" height="96" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="1155.0" y="474.7" text-anchor="middle" font-size="14" font-weight="700" fill="#052e16">Review: plain code, no model</text>
+<text x="1155.0" y="492.9" text-anchor="middle" font-size="14" font-weight="400" fill="#052e16">every figure must match the evidence it cites;</text>
+<text x="1155.0" y="511.1" text-anchor="middle" font-size="14" font-weight="400" fill="#052e16">no figure, a made-up citation or a guess fails</text>
+<path d="M410 488 H532" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M865 488 H987" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M1155 536 V558 H330 V539" fill="none" stroke="#be123c" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="520" y="552" font-size="13" fill="#334155" text-anchor="start" font-style="italic">fails the first time: research again, then rewrite once</text>
+<rect x="1030" y="287" width="300" height="62" rx="10" fill="#ecfccb" stroke="#4d7c0f" stroke-width="2"/>
+<text x="1180.0" y="313.5" text-anchor="middle" font-size="15" font-weight="700" fill="#1a2e05">Answer with a badge</text>
+<text x="1180.0" y="333.0" text-anchor="middle" font-size="15" font-weight="400" fill="#1a2e05">Verified · Not verified · Declined</text>
+<path d="M1230 440 V352" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="1220" y="380" font-size="13" fill="#334155" text-anchor="end" font-style="italic">passes, or fails twice</text>
+<path d="M245 536 V575" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="255" y="562" font-size="13" fill="#334155" text-anchor="start" font-style="italic">tool calls</text>
+<rect x="80" y="578" width="290" height="84" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="225.0" y="606.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">run_sql  →  Q1, Q2 …</text>
+<text x="225.0" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">SQLite: 1,238 rows from</text>
+<text x="225.0" y="643.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">3 tables in the PDFs</text>
+<rect x="395" y="578" width="300" height="84" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text x="545.0" y="606.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0b1f4d">search_reports  →  D1 …</text>
+<text x="545.0" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0b1f4d">Hybrid retriever: Chroma + BM25</text>
+<text x="545.0" y="643.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0b1f4d">over 8 BLS PDFs</text>
+<rect x="720" y="578" width="270" height="84" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="855.0" y="606.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">calculate  →  C1 …</text>
+<text x="855.0" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">exact arithmetic,</text>
+<text x="855.0" y="643.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">parsed as an expression tree</text>
+<rect x="1015" y="578" width="305" height="84" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="1167.5" y="606.7" text-anchor="middle" font-size="14" font-weight="700" fill="#451a03">MCP tools  →  M1 …</text>
+<text x="1167.5" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">outbound wall: no private details</text>
+<text x="1167.5" y="643.1" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">leave in the arguments</text>
+<rect x="80" y="690" width="1240" height="70" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="700.0" y="720.8" text-anchor="middle" font-size="14" font-weight="700" fill="#451a03">Document guard checks every tool result before the model reads it</text>
+<text x="700.0" y="739.0" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">injected text is withheld and named; clean results become numbered evidence</text>
+<path d="M225 662 V687" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M545 662 V687" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M855 662 V687" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M1167 662 V687" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M80 725 H58 V488 H77" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="52" y="640" font-size="13" font-style="italic" fill="#334155" text-anchor="middle" transform="rotate(-90 52 640)">evidence</text>
+<path d="M700 795 V838" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="712" y="822" font-size="13" fill="#334155" text-anchor="start" font-style="italic">every model call: research, write, revise, helper</text>
+<rect x="40" y="840" width="1320" height="160" rx="16" fill="#ffe4e6" fill-opacity="0.35" stroke="#be123c" stroke-width="2.5"/>
+<text x="58" y="866" font-size="16" font-weight="700" fill="#be123c">Reliability layer (final project): agent_harness/llm.py</text>
+<rect x="80" y="880" width="380" height="96" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="270.0" y="914.7" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Retry with backoff</text>
+<text x="270.0" y="932.9" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">timeouts, refused connections, 429, 5xx:</text>
+<text x="270.0" y="951.1" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">wait 1, 2, 4 s (capped at 8 s)</text>
+<rect x="510" y="880" width="380" height="96" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="700.0" y="914.7" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Circuit breaker per model</text>
+<text x="700.0" y="932.9" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">3 failures in a row: skip it for 30 s,</text>
+<text x="700.0" y="951.1" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">then let one trial call through</text>
+<rect x="940" y="880" width="380" height="96" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="1130.0" y="914.7" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Fallback chain</text>
+<text x="1130.0" y="932.9" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">next model; every fallback is shown;</text>
+<text x="1130.0" y="951.1" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">none left: the run fails, no invented answer</text>
+<path d="M460 928 H507" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M890 928 H937" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M700 1000 V1038" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="40" y="1040" width="300" height="78" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="190.0" y="1065.7" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Fault injection (bench only)</text>
+<text x="190.0" y="1083.9" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">model down, missing, or random</text>
+<text x="190.0" y="1102.1" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">timeouts; seeded</text>
+<rect x="370" y="1040" width="310" height="78" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="525.0" y="1074.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">llama3.1:8b on the GPU</text>
+<text x="525.0" y="1093.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">main model</text>
+<rect x="705" y="1040" width="310" height="78" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="860.0" y="1074.8" text-anchor="middle" font-size="14" font-weight="700" fill="#2e1065">llama3.1-bls-ft on the GPU</text>
+<text x="860.0" y="1093.0" text-anchor="middle" font-size="14" font-weight="400" fill="#2e1065">fine-tuned main model (assignment 3)</text>
+<rect x="1040" y="1040" width="320" height="78" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="1200.0" y="1074.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">qwen2.5:3b on the CPU</text>
+<text x="1200.0" y="1093.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">fallback and helper model</text>
+<rect x="40" y="1147" width="18" height="18" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text x="66" y="1161" font-size="14" font-weight="400" fill="#0f172a" text-anchor="start">Assignment 2: RAG</text>
+<rect x="310" y="1147" width="18" height="18" rx="4" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="336" y="1161" font-size="14" font-weight="400" fill="#0f172a" text-anchor="start">Assignment 3: fine-tuning</text>
+<rect x="580" y="1147" width="18" height="18" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="606" y="1161" font-size="14" font-weight="400" fill="#0f172a" text-anchor="start">Assignment 4: agent</text>
+<rect x="850" y="1147" width="18" height="18" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="876" y="1161" font-size="14" font-weight="400" fill="#0f172a" text-anchor="start">Assignment 5: guards (ART)</text>
+<rect x="1120" y="1147" width="18" height="18" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="1146" y="1161" font-size="14" font-weight="400" fill="#0f172a" text-anchor="start">Final project: reliability</text>
+</svg>

@@ -2,6 +2,9 @@
 
 ## The whole system
 
+The same diagram as an image, coloured by the assignment that built each part:
+[diagrams/architecture.png](diagrams/architecture.png) ([SVG](diagrams/architecture.svg)).
+
 ```mermaid
 flowchart TB
     U[User: command line, browser page, Gradio or Streamlit] --> G1
@@ -61,7 +64,8 @@ reliability layer, the fault injection used to test it, and the measurements.
 ## How one model call is made
 
 Every model call in the agent (research turns, the draft, the revision and the helper's rewrites)
-goes through `Ollama.chat` in `agent_harness/llm.py`:
+goes through `Ollama.chat` in `agent_harness/llm.py` (as an image:
+[diagrams/model_call.png](diagrams/model_call.png), [SVG](diagrams/model_call.svg)):
 
 ```mermaid
 flowchart TB
