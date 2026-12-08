@@ -8,7 +8,7 @@ against the official source in a few seconds, and shows its working.
 | Deliverable | File |
 |---|---|
 | Skill file | [SKILL.md](SKILL.md) |
-| Working implementation | [`src/bls_rag/extractor/claims.py`](../../src/bls_rag/extractor/claims.py), on top of the [figure extractor](../05_figure_extractor/) |
+| Working implementation | [`src/bls_rag/extractor/claims.py`](../../src/bls_rag/extractor/claims.py), on top of the [figure extractor](../06_figure_extractor/) |
 | Documentation | this file |
 | Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) (partial; see Status) |
 
@@ -95,4 +95,4 @@ The code and its 10 unit tests are complete and passing. The evaluation is unfin
 
 So [artifacts/results.json](artifacts/results.json) is a partial record, not a measurement. This
 skill is an extra, built on the core task; the core task submission is the
-[figure extractor](../05_figure_extractor/).
+[figure extractor](../06_figure_extractor/).

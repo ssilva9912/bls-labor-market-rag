@@ -12,7 +12,7 @@ been checked by code; a figure that cannot be checked is never returned.
 | Documentation | this file: how to use it and how to test it |
 | Reflection | [REFLECTION.md](REFLECTION.md): strengths, limitations, improvements |
 | Test cases and results | [cases.json](cases.json), [artifacts/results.json](artifacts/results.json) (version 2), [artifacts/results_v1.json](artifacts/results_v1.json) (version 1) |
-| A second skill built on this one | [../06_claim_checker](../06_claim_checker/): checks a statistical claim against a page (an extra, evaluation in progress) |
+| A second skill built on this one | [../07_claim_checker](../07_claim_checker/): checks a statistical claim against a page (an extra, evaluation in progress) |
 
 ## Why this function
 

@@ -6,7 +6,7 @@ Checks **one statistical claim** (a sentence such as *"Washington's unemployment
 December 2024"*) against **one page** of a BLS report. It answers `supported`, `contradicted` or
 `unverifiable`, with the page's actual figure and the line it comes from.
 
-It is built on the [BLS Figure Extractor](../05_figure_extractor/SKILL.md). The model reads the claim
+It is built on the [BLS Figure Extractor](../06_figure_extractor/SKILL.md). The model reads the claim
 and the page; **plain code decides the verdict** by comparing the claimed number with the checked
 figure from the page. The model never gets to say "supported".
 
@@ -63,7 +63,7 @@ Read the claim again and reply with corrected JSON.
 ```
 
 The page is then read with the figure extractor's prompts, given in
-[its skill file](../05_figure_extractor/SKILL.md).
+[its skill file](../06_figure_extractor/SKILL.md).
 
 ## How the verdict is made, in code
 

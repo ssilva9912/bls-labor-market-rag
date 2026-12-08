@@ -78,7 +78,7 @@ period, so it changed nothing for sentence answers.
    fallback, such as reading the row by column position, could answer what the general prompt cannot.
 
 **Reused: a second skill.** The extractor is now the reading step of a claim checker
-([../06_claim_checker](../06_claim_checker/)), which decides in code whether a statistical claim is
+([../07_claim_checker](../07_claim_checker/)), which decides in code whether a statistical claim is
 supported by a page. Building on a function that never returns an unchecked figure meant the new
 skill inherited that guarantee for free. Its code and unit tests are done; its evaluation is still
 in progress.

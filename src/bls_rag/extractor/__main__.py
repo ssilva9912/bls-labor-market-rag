@@ -19,8 +19,8 @@ from bls_rag.extractor.core import MODEL, extract_figure
 from bls_rag.extractor.pages import page_text
 from bls_rag.paths import EXPERIMENTS_DIR
 
-EXPERIMENT = EXPERIMENTS_DIR / '05_figure_extractor'
-CLAIMS = EXPERIMENTS_DIR / '06_claim_checker'
+EXPERIMENT = EXPERIMENTS_DIR / '06_figure_extractor'
+CLAIMS = EXPERIMENTS_DIR / '07_claim_checker'
 
 
 def ask_command(args) -> None:
