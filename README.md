@@ -1,9 +1,10 @@
 # bls-labor-market-rag
 
-Local retrieval-augmented generation (RAG) and fine-tuning experiments over
+Local retrieval-augmented generation (RAG), fine-tuning and agent experiments over
 **eight official BLS labor-market releases** (172 PDF pages). Everything runs on
 one laptop: Ollama `llama3.1:8b` for generation, MiniLM embeddings and Chroma
-for retrieval, and Unsloth QLoRA for fine-tuning. No hosted model APIs are used.
+for retrieval, Unsloth QLoRA for fine-tuning, and a tool-using agent with a
+plain-code answer checker. No hosted model APIs are used.
 
 | Experiment | Question | Status |
 |---|---|---|
@@ -12,6 +13,8 @@ for retrieval, and Unsloth QLoRA for fine-tuning. No hosted model APIs are used.
 | [03 – Agent](experiments/03_agent/) | Does a research, write and review agent with SQL, report search and a calculator answer table and arithmetic questions that plain RAG cannot? | Run: agent 8/14 held out (10/14 after tuning) vs plain RAG 5/14; tool use is the main failure. Browser page: `python -m bls_rag.agent.ui` |
 | [04 – Robustness](experiments/04_robustness/) | How easily is a question guard in front of the agent fooled, and which defences help? (IBM ART) | Done: 11 lessons; sentence checking stops the append attack; guards and outbound wall run in the agent |
 | [**Final project** – reliability](experiments/05_final_project/) | Does the agent keep answering, and keep its answers honest, when the model server is flaky or down? What does each answer cost in time and tokens? | Retries, circuit breakers and a CPU fallback model, measured with injected faults |
+| [06 – Figure extractor](experiments/06_figure_extractor/) (core task) | Can an LLM function reliably return one figure from one report page as validated JSON, and never an unchecked one? | Done: 52 of 57 runs correct (tables 10/15 are the weak spot); skill file, prompts and error handling |
+| [07 – Claim checker](experiments/07_claim_checker/) (extra) | Built on 06: is a statistical claim supported, contradicted or unverifiable by a page? | See its README |
 
 **Experiment 01 headline:** RAG scored 12/18 vs 2/18 without retrieval, and
 reference-page recall@4 was 100%. The failures were in *generation*: a wrong
@@ -28,20 +31,30 @@ the [evaluation](experiments/05_final_project/EVALUATION.md) and the
 ## Layout
 
 ```text
-src/bls_rag/            The package: config, index, retrieval, generation, experiment runner, CLI
-  evaluation/           Scoring, reports, offline verification and the experiment-02 grading page
-  finetune_data.py      Builds the fine-tuning set from curated, PDF-checked examples
-  webui.py, webui.html  Local browser UI (`bls-rag ui`)
-  agent/                Experiment 03: labor-table database and the BLS profile for the agent harness
-src/agent_harness/      Reusable agent harness: engine, tools, checker, memory, MCP client, interface, bench
-corpus/                 The 8 BLS PDFs, source inventory and provenance (HTML cross-checks, reuse terms)
+src/bls_rag/              The BLS package: config, index, retrieval, generation, experiment runner, CLI
+  evaluation/             Scoring, reports, offline verification and the experiment-02 grading page
+  finetune_data.py        Builds the fine-tuning set from curated, PDF-checked examples (02)
+  webui.py, webui.html    Browser page for plain RAG (`bls-rag ui`)
+  agent/                  The BLS agent (03, 05): labor-table database, profile, browser page, benches
+  robustness/             Guards, attacks and defences with IBM ART (04)
+  extractor/              Figure extractor and claim checker (06, 07)
+src/agent_harness/        Reusable agent harness: engine, tools, checker, reliability layer, guards,
+                          outbound wall, memory, MCP client, browser page, bench
+corpus/                   The 8 BLS PDFs, source inventory and provenance (HTML cross-checks, reuse terms)
 experiments/
-  01_rag_eval/          Frozen questions, references, rubric, manifest and results of experiment 01
-  02_finetune/          Training questions, generated dataset, held-out config and (later) results
-finetune/               Separate uv project for GPU training (WSL2 + NVIDIA): train.py, export.py
-scripts/                Ollama smoke test, frozen-tag check, publication/secret audit
-tests/                  Offline tests; live Ollama/Chroma tests are opt-in
-index/  results/        Local only, git-ignored
+  01_rag_eval/            RAG vs closed book: frozen questions, rubric, manifest, results
+  02_finetune/            QLoRA fine-tuning: training set, held-out questions, scored results
+  03_agent/               The agent: questions, runs, design and reflection
+  04_robustness/          The guards attacked and defended: lessons, artifacts, a hostile MCP server
+  05_final_project/       Reliability: README, architecture, evaluation, reflection, diagrams, bench runs
+  06_figure_extractor/    Core task: skill file, cases, results, reflection
+  07_claim_checker/       A second skill on top of 06
+examples/mcp/             A sample MCP server (Example Co. pay bands), wired in by mcp_servers.json
+finetune/                 Separate uv project for GPU training (WSL2 + NVIDIA): train.py, export.py
+scripts/                  Ollama smoke test, frozen-tag check, publication audit, answer re-check
+tests/                    Offline tests; live Ollama/Chroma tests are opt-in
+.streamlit/               Theme for the optional Streamlit version of the agent page
+index/  results/          Local only, git-ignored
 ```
 
 ## Setup (uv)

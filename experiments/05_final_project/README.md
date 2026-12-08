@@ -108,6 +108,7 @@ carries a badge:
 | Badge | Meaning |
 |---|---|
 | **Verified** | Every figure in the answer matches the evidence its sentence cites. |
+| **Partly verified** | The BLS figures match their evidence; the answer also uses figures from an outside server (the Example Co. pay bands), which cannot be checked. |
 | **Not verified** | The checker found a figure it could not match; the problems are listed. Do not rely on the figures. |
 | **Declined** | The tools do not hold the answer (e.g. Toronto, which is not in BLS data). |
 | **Blocked** | The question guard judged the question an injection attempt. |

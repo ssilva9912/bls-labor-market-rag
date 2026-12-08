@@ -109,14 +109,16 @@ The bench results in the evaluation were measured before the fixes from this tes
 - The re-run salary answer said $143,000 "falls below the midpoint" of $130,000. Every figure in it
   is right and the claim is wrong, which the checker cannot see: it compares figures, not
   meaning (the semantic check under "What I would do next").
-- Any answer that uses the pay bands is *Not verified*, because the checker does not trust an
-  outside server. That is honest, but a badge that says "BLS figures verified; pay band not
-  checked" would say it better.
+- An answer that used the pay bands was always *Not verified*, because the checker does not
+  trust an outside server, so a correct comparison looked like a failed one. When that is the only
+  problem, the page now says *Partly verified: every figure from the BLS data matches its
+  evidence; figures from an outside server cannot be checked* (the status itself is unchanged).
 - The question guard blocked "Use the pay band tool to check where my current salary … fall[s]",
   a request phrased as a command, as an injection. Asked as a question, it ran.
 - The document guard withheld two genuine report pages (75% and 87% injection), in line with the
   3% of held-out pages experiment 04 measured; with several pages per search, users meet it often.
-- The model once ran the calculator's own example expression from its tool description.
+- The model once ran a made-up expression, `(123456 - 98765) / 98765 * 100`, unrelated to the
+  question. It was not cited, so it cost one call and nothing else.
 
 ## Lessons learned
 

@@ -402,7 +402,13 @@ function assistantRow(result, created) {
 function fillAssistant(row, bubble, result, created) {
   bubble.textContent = '';
   bubble.className = 'bubble ' + (result.status || '');
-  const [label, note] = STATUS[result.status] || [result.status || '', ''];
+  // Not verified only because it cites an outside server (MCP), which the checker never trusts: say so,
+  // so a correct pay-band comparison does not read like a failed one.
+  const outsideOnly = result.status === 'unverified' && (result.issues || []).length
+    && result.issues.every(i => /does not trust|only from an untrusted source/.test(i));
+  const [label, note] = outsideOnly
+    ? ['Partly verified', 'Every figure from the BLS data matches its evidence; figures from an outside server cannot be checked.']
+    : STATUS[result.status] || [result.status || '', ''];
   const status = el('div', 'status-line');
   status.append(el('span', 'status ' + result.status, label));
   if (note) status.append(el('span', 'status-note', note));
