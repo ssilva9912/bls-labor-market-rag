@@ -34,7 +34,7 @@ for attacking, defending and certifying machine-learning models, whichever frame
 | Threat | The question it asks | ART tools I used |
 |---|---|---|
 | **Evasion** | How small a change to an input flips the decision? | FGM, PGD, HopSkipJump |
-| **Poisoning** | Can bad training data plant a backdoor? | backdoor poisoning, `FeatureCollisionAttack`, activation clustering, spectral signatures |
+| **Poisoning** | Can bad training data plant a backdoor? | `FeatureCollisionAttack` (clean-label), the activation-clustering and spectral-signature poison detectors; the trigger-phrase backdoor itself was my own text attack |
 | **Extraction** | Can someone copy the model from its answers? | KnockoffNets, Functionally Equivalent Extraction |
 | **Inference** | Can someone tell what the model was trained on? | rule-based and black-box membership inference |
 
