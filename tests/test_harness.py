@@ -11,6 +11,7 @@ from pathlib import Path
 from agent_harness import Profile
 from agent_harness.engine import Result
 from agent_harness.helpers import periods, rewrite_followup, search_query
+from agent_harness.llm import ModelUnavailable
 from agent_harness.memory import MemoryStore, memory_command
 from agent_harness.server import App, make_server
 
@@ -92,6 +93,19 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(search_query(Scripted('job openings December 2024'), 'How many openings?'),
                          'job openings December 2024')
         self.assertEqual(search_query(Scripted(' '.join(['word'] * 20)), 'original'), 'original')
+
+    def test_a_helper_whose_model_is_down_falls_back_to_the_original(self):
+        class Down:
+            def chat(self, messages, tools=None):
+                raise ModelUnavailable('No model answered: qwen2.5:3b: connection')
+
+        class Broken:  # a bug, not an outage: it must still surface
+            def chat(self, messages, tools=None):
+                raise KeyError('content')
+        self.assertEqual(rewrite_followup(Down(), self.HISTORY, "And Oregon's?"), "And Oregon's?")
+        self.assertEqual(search_query(Down(), 'How many openings?'), 'How many openings?')
+        with self.assertRaises(KeyError):
+            search_query(Broken(), 'How many openings?')
 
 
 def fake_agent(**options):

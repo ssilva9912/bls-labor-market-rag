@@ -9,7 +9,7 @@ from unittest.mock import patch
 from agent_harness import Profile, ReviewRules
 from agent_harness.engine import Agent, evidence_block
 from agent_harness.evaluate import score
-from agent_harness.llm import text_tool_calls
+from agent_harness.llm import ModelUnavailable, text_tool_calls
 from agent_harness.review import figures, review, sentences
 from agent_harness.tools import CalculatorTool, Evidence, SQLTool, Toolbox, ToolError, calculate
 from bls_rag.agent import database
@@ -92,6 +92,16 @@ class SQLToolTests(Built, unittest.TestCase):
         self.assertTrue(box.call('calculate', {'op': 'percentage change', 'a': 1, 'b': 2}).startswith('Error'))
         self.assertTrue(box.call('nope', {}).startswith('Unknown tool'))
         self.assertEqual([e.id for e in box.evidence], ['Q1', 'C1'])
+
+    def test_advice_to_the_model_is_never_evidence(self):
+        box = Toolbox([self.sql])
+        empty = box.call('run_sql', {'query': "SELECT * FROM occupation_wages WHERE occupation = 'Wizards'"})
+        self.assertTrue(empty.startswith('The query returned no rows.'))
+        self.assertIn("LIKE '%keyword%'", empty)          # the model still gets the advice ...
+        self.assertEqual(box.evidence, [])                # ... but there is nothing to cite or to guard
+        many = box.call('run_sql', {'query': 'SELECT occupation FROM occupation_wages'})
+        self.assertIn('Add a WHERE clause or LIMIT', many)
+        self.assertNotIn('WHERE clause', box.evidence[0].text)
         self.assertIn('rows sorted', evidence_block([Evidence('Q9', 'test', '', '', label='SQL: x (rows sorted by y)')],
                                                     Profile('t', 't', 't', 't', tools=list)))
 
@@ -181,6 +191,15 @@ class AgentTests(Built, unittest.TestCase):
                              {'content': 'DONE'}, {'content': "Washington's 2024 rate was 4.5 percent [Q1]."}]).run('Rate?')
         self.assertEqual((result.status, result.tool_calls, result.revised), ('verified', 1, False))
         self.assertEqual(result.sources, ['01_bls_state_unemployment_annual_2024.pdf p. 9'])
+
+    @patch('agent_harness.engine.Ollama', FakeOllama)
+    def test_a_follow_up_still_runs_when_the_helper_model_is_down(self):
+        result = self.agent([ModelUnavailable('No model answered: qwen2.5:3b: connection'),
+                             tool('run_sql', query="SELECT area, unemployment_rate_2024 FROM state_unemployment_annual "
+                                                   "WHERE area = 'Washington'"),
+                             {'content': 'DONE'}, {'content': "Washington's 2024 rate was 4.5 percent [Q1]."}]).run(
+            "And Washington's rate in 2024?", [{'question': "Nevada's rate in 2024?", 'answer': '5.6 percent [Q1].'}])
+        self.assertEqual((result.status, result.standalone_question, result.error), ('verified', '', None))
 
     @patch('agent_harness.engine.Ollama', FakeOllama)
     def test_failed_review_returns_to_research_then_rewrites(self):

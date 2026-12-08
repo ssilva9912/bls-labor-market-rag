@@ -61,9 +61,32 @@ on a clean checkout.
   already said to leave standalone questions alone, and Qwen 2.5 3B did not. A code rule now
   refuses a rewrite that changes a question's period (`periods` in `agent_harness/helpers.py`): a
   question that names a year keeps it, and one that names only a month may gain only the year.
-- Still open: a revised answer once ended with the model's own note ("The answer now correctly
-  mentions…"), and the model often repeats an identical tool call two or three times before
-  saying DONE. The duplicate check stops the repeat, but each one still costs a model call.
+
+**A real outage.** Stopping Ollama in the middle of a question showed the layer working against a
+real failure, not an injected one: two retries, the circuit opening, Qwen tried and failing too,
+and a red *Failed* with "No model answered" after 21.5 s, never a hang. A question asked while
+Ollama was down failed in 9.1 s; after a restart, the next question answered (verified, 13.9 s
+including loading the model) without restarting the interface. The circuit does not carry over
+between questions, because the interface builds an agent per question, so each question while
+Ollama is down waits again; that is what the health checks below are for. The test found two
+more bugs:
+
+- *A failed helper ended the whole run.* The follow-up rewrite called Qwen without catching its
+  failure, so if only Qwen were down, every follow-up would fail with Llama healthy. The search
+  query rewrite had the same flaw, turning a helper outage into a failed search. Both helper jobs
+  now fall back to the original text when their model is unavailable (`_ask` in
+  `agent_harness/helpers.py`). Re-run live with Qwen down and Llama up, a follow-up ran to an
+  answer.
+- *The guard withheld the tool's own advice.* An empty SQL result carried the hint "try LIKE
+  '%keyword%' …" inside its evidence, and the guard scored it 76% injection. In form it is an
+  instruction, but it is ours, and withholding it kept from the model the advice meant to fix
+  its query. Advice now goes to the model but never into evidence (`SQLTool.run`), and an empty
+  result is no longer citable evidence at all.
+
+**Still open from this testing.** A revised answer once ended with the model's own note ("The
+answer now correctly mentions…"), and the model often repeats an identical tool call two or three
+times before saying DONE. The duplicate check stops the repeat, but each one still costs a model
+call.
 
 ## Lessons learned
 

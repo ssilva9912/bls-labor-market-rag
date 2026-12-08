@@ -71,6 +71,9 @@ def describe_sql(statement: str) -> str:
     return f' ({"; ".join(notes)})' if notes else ''
 
 
+NO_ROWS = 'The query returned no rows.'
+
+
 class SQLTool(Tool):
     """One read-only SELECT on a SQLite database, with a row cap and a budget against runaway queries."""
     prefix = 'Q'
@@ -133,7 +136,7 @@ class SQLTool(Tool):
         finally:
             db.close()
         if not rows:
-            return f'The query returned no rows. {self.empty_hint}', [], []
+            return f'{NO_ROWS} {self.empty_hint}', [], []
 
         def cell(value):
             if value is None:
@@ -144,15 +147,25 @@ class SQLTool(Tool):
             return str(value)[:120]
         lines = [' | '.join(columns)] + [' | '.join(cell(v) for v in row) for row in rows[:self.max_rows]]
         if len(rows) > self.max_rows:
-            lines.append(f'(only the first {self.max_rows} rows are shown; add a WHERE clause or LIMIT)')
+            lines.append(f'(only the first {self.max_rows} rows are shown)')
         caveats = [c.name for c in self.caveats if c.matches(statement, *columns)]
         return '\n'.join(lines), sources, caveats
 
     def run(self, arguments, new_id):
+        """Rows become evidence; advice to the model (no rows, too many rows) stays out of it.
+
+        The guard judges evidence. It once withheld the empty-result hint ("try LIKE '%keyword%' ...")
+        as a 76% injection, which it is in form, so the model never got the advice meant for it.
+        An empty result has nothing to cite anyway.
+        """
         query = str(arguments.get('query', ''))
         text, sources, caveats = self.query(query)
+        if text.startswith(NO_ROWS):
+            return text, []
         item = Evidence(new_id(), self.name, query, text, sources, caveats, f'SQL: {query}{describe_sql(query)}')
         notes = ''.join(f' Note: {c.note}' for c in self.caveats if c.name in caveats)
+        if text.endswith(' rows are shown)'):
+            notes += ' Add a WHERE clause or LIMIT to see the rest.'
         return f'[{item.id}] rows:\n{text}{notes}', [item]
 
 

@@ -1,12 +1,15 @@
 """Narrow jobs for a small model, so the main model's calls are spent on research and writing.
 
 Each helper is a single, short prompt with a checkable output. If a helper returns something
-unusable, the caller falls back to the original text, so a weak helper can make results worse
-but never breaks a run. The evaluation bench measures whether each one helps.
+unusable, or its model cannot be reached, the caller falls back to the original text, so a weak or
+missing helper can make results worse but never breaks a run. The evaluation bench measures whether
+each one helps.
 """
 from __future__ import annotations
 
 import re
+
+from agent_harness.llm import ModelUnavailable
 
 FOLLOWUP_PROMPT = """Rewrite the user's latest question so it can be understood without the conversation. Replace \
 words such as "it", "they", "that state", "the same" or "what about X?" with what they refer to, and keep every \
@@ -24,14 +27,25 @@ def _clean(reply: str) -> str:
     return text.strip().strip('"\'`').strip()
 
 
+def _ask(client, system: str, user: str) -> str:
+    """The helper's cleaned reply, or '' if no model answered.
+
+    In a real outage test, Qwen's failure on a follow-up rewrite ended the whole run before Llama
+    was tried. The retries and the give-up still show in the steps, through the client's events.
+    """
+    try:
+        reply = client.chat([{'role': 'system', 'content': system}, {'role': 'user', 'content': user}])
+    except ModelUnavailable:
+        return ''
+    return _clean(reply.get('content', ''))
+
+
 def rewrite_followup(client, history: list[dict], question: str) -> str:
     """A follow-up rewritten as a standalone question, using the last few turns."""
     if not history:
         return question
     conversation = '\n'.join(f'User: {t["question"]}\nAssistant: {t["answer"]}' for t in history[-3:])
-    reply = client.chat([{'role': 'system', 'content': FOLLOWUP_PROMPT},
-                         {'role': 'user', 'content': f'Conversation:\n{conversation}\n\nLatest question: {question}'}])
-    rewritten = _clean(reply.get('content', ''))
+    rewritten = _ask(client, FOLLOWUP_PROMPT, f'Conversation:\n{conversation}\n\nLatest question: {question}')
     if not rewritten or len(rewritten) > 4 * len(question) + 200:
         return question
     asked = periods(question)
@@ -66,6 +80,5 @@ def periods(text: str) -> set[str]:
 
 def search_query(client, request: str) -> str:
     """A short keyword query for document search."""
-    rewritten = _clean(client.chat([{'role': 'system', 'content': SEARCH_PROMPT},
-                                    {'role': 'user', 'content': request}]).get('content', ''))
+    rewritten = _ask(client, SEARCH_PROMPT, request)
     return rewritten if 0 < len(rewritten.split()) <= 12 else request
