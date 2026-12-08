@@ -41,10 +41,29 @@ aggregators, not the provider's own page, and is labelled as approximate.
 
 **Findings the bench exposed in earlier work.** During the live test, experiment 04's document
 guard withheld a plain SQL result (`unemployment_rate_2024 5.6`) as if it were an injection. That is
-a false positive in the guard, not in the reliability layer, and it is recorded as a known
-limitation. Separately, one offline test (`test_verify`) fails on this laptop because the local
-index was rebuilt for experiment 02 after its hash was recorded; it passes or is skipped on a clean
-checkout.
+a false positive in the guard, not in the reliability layer. Llama usually selects the state's name
+with its figure, so the guard sees a familiar row, but Qwen, as the fallback, selected the figure
+alone. The guard had trained and been tested only on rows with a name column, and it scored this
+bare text 0.86 injection. Separately, one offline test (`test_verify`) fails on this laptop because
+the local index was rebuilt for experiment 02 after its hash was recorded; it passes or is skipped
+on a clean checkout.
+
+**Exploratory testing in the interface** found the guard problem again and one more:
+
+- *The guard* now passes text with no three words in a row (`has_prose` in
+  `bls_rag/robustness/documents.py`) as clean without scoring it, because an instruction needs words.
+  All 320 test injections and all 12 document-voice injections still reach the model, so experiment
+  04's recall is unchanged. Re-run, the main-down demo keeps the SQL result.
+- *The follow-up helper* rewrote a standalone "Which state had the highest unemployment rate in
+  2024?" as "…in December 2024", carrying the month over from the turn before. The agent answered
+  from the monthly table (Nevada 5.7, preliminary) instead of the annual one (5.6), and the checker
+  passed it, because 5.7 did match its evidence: a right figure for a different question. The prompt
+  already said to leave standalone questions alone, and Qwen 2.5 3B did not. A code rule now
+  refuses a rewrite that changes a question's period (`periods` in `agent_harness/helpers.py`): a
+  question that names a year keeps it, and one that names only a month may gain only the year.
+- Still open: a revised answer once ended with the model's own note ("The answer now correctly
+  mentions…"), and the model often repeats an identical tool call two or three times before
+  saying DONE. The duplicate check stops the repeat, but each one still costs a model call.
 
 ## Lessons learned
 
@@ -95,8 +114,9 @@ What I would do next:
   question hits a dead model.
 - **A larger evaluation set** with repeats, so differences between arms can be tested for
   significance rather than read off one run.
-- **Fix the document guard's false positive** on short numeric SQL results, for example by
-  checking only free text and not table rows.
+- **Retrain the document guard on one-column results** as well, so it judges them itself rather
+  than relying on the three-word rule. Then strip revision notes from answers, and end research
+  when the model repeats a call instead of returning the duplicate notice.
 - **Semantic checking:** the stricter rules (done in this project) catch answers with nothing to
   check, but not a right number attached to the wrong state; an entailment check on each sentence
   would.

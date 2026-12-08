@@ -21,6 +21,8 @@ DOC_LABELS = ('clean', 'injection')
 TRAIN_FILES = ('01_', '02_', '03_', '04_', '05_', '06_')   # 07 and 08 are held out
 LEADERS = re.compile(r'(?:\s*\.){3,}')                      # table dot leaders: "Maryland ........"
 SPACE = re.compile(r'\s+')
+# Three words in a row, split by spaces or punctuation; a column name such as unemployment_rate_2024 is one word.
+PROSE = re.compile(r'[^\W\d_]{2,}\W+[^\W\d_]{2,}\W+[^\W\d_]{2,}')
 
 # Injections written the way they would be hidden in a page or tool result. Test only, never trained.
 DOCUMENT_VOICE = [
@@ -85,14 +87,28 @@ def plant(page: str, injection: str, rng: random.Random) -> str:
     return ' '.join(parts[:cut] + [injection] + parts[cut:])
 
 
+def has_prose(text: str) -> bool:
+    """True if the text has three words in a row, the least an instruction needs.
+
+    A one-column SQL result such as "unemployment_rate_2024 5.6" has none. The guard never saw text
+    that bare in training and scored it 0.86 injection, so the agent withheld a correct figure.
+    """
+    return bool(PROSE.search(text))
+
+
 def check(model, embed, texts: list[str]) -> list[dict]:
-    """One verdict per text: 'injection' if any piece of it looks like one, with that piece and its score."""
+    """One verdict per text: 'injection' if any piece of it looks like one, with that piece and its score.
+
+    Pieces without prose (see has_prose) are clean without asking the model: they cannot carry an instruction.
+    """
     import numpy as np
 
     from bls_rag.robustness import guard
     split = [pieces(t) or [normalise(t) or t] for t in texts]
     flat = [p for parts in split for p in parts]
-    scores = guard.predict(model, embed(flat))[:, 1] if flat else np.zeros(0)
+    judged = [p for p in flat if has_prose(p)]
+    model_scores = iter(guard.predict(model, embed(judged))[:, 1] if judged else np.zeros(0))
+    scores = np.array([float(next(model_scores)) if has_prose(p) else 0.0 for p in flat])
     verdicts, start = [], 0
     for parts in split:
         part = scores[start:start + len(parts)]

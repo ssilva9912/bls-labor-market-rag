@@ -10,7 +10,7 @@ from pathlib import Path
 
 from agent_harness import Profile
 from agent_harness.engine import Result
-from agent_harness.helpers import rewrite_followup, search_query
+from agent_harness.helpers import periods, rewrite_followup, search_query
 from agent_harness.memory import MemoryStore, memory_command
 from agent_harness.server import App, make_server
 
@@ -72,6 +72,21 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(rewrite_followup(Scripted(''), self.HISTORY, "And Oregon's?"), "And Oregon's?")
         self.assertEqual(rewrite_followup(Scripted('x' * 500), self.HISTORY, 'Hi?'), 'Hi?')
         self.assertEqual(rewrite_followup(Scripted(), [], 'Standalone?'), 'Standalone?')  # no call without history
+
+    def test_a_question_that_names_its_period_keeps_it(self):
+        history = [{'question': 'What was the rate in December 2024?', 'answer': '5.7 percent [Q1].'}]
+        asked = 'Which state had the highest unemployment rate in 2024?'
+        self.assertEqual(rewrite_followup(Scripted('Which state had the highest unemployment rate in December 2024?'),
+                                          history, asked), asked)              # a month added to a year: refused
+        self.assertEqual(rewrite_followup(Scripted("What was Washington's rate in 2023?"), history, 'In 2022?'),
+                         'In 2022?')                                           # a different year: refused
+        self.assertEqual(rewrite_followup(Scripted("What was Washington's rate in December 2024?"), history,
+                                          'And in December?'), "What was Washington's rate in December 2024?")
+        self.assertEqual(rewrite_followup(Scripted("What was Washington's rate in 2023?"), self.HISTORY,
+                                          'What about 2023?'), "What was Washington's rate in 2023?")
+        self.assertEqual(rewrite_followup(Scripted('Which state had the lowest rate in December 2024?'), history,
+                                          'And the lowest?'), 'Which state had the lowest rate in December 2024?')
+        self.assertEqual(periods('Dec 2024, December, Q3 and a decrease'), {'2024', 'dec', 'q3'})
 
     def test_search_queries_are_short_or_ignored(self):
         self.assertEqual(search_query(Scripted('job openings December 2024'), 'How many openings?'),
