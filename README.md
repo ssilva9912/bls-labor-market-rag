@@ -28,6 +28,46 @@ the [evaluation](experiments/05_final_project/EVALUATION.md) and the
 [reflection](experiments/05_final_project/REFLECTION.md). `requirements.txt` is exported from
 `uv.lock` for installs without uv.
 
+## Architecture
+
+![Architecture of the agent: the question passes the input guard, then a research, write and review loop calls SQL, report search, the calculator and MCP tools; a plain-code checker verifies every figure before the answer is shown with its badge](experiments/05_final_project/diagrams/architecture.png)
+
+Every model call goes through the reliability layer (retries, circuit breaker, CPU fallback
+model). [ARCHITECTURE.md](experiments/05_final_project/ARCHITECTURE.md) explains each part, and
+[model_call.png](experiments/05_final_project/diagrams/model_call.png) shows one model call in detail.
+
+## Screenshots
+
+The browser page (`python -m bls_rag.agent.ui`), with `llama3.1:8b` as the main model.
+Every answer carries a badge from the checker, and its steps and evidence can be opened.
+
+![Start page with example questions, conversations, memory and model settings](docs/screenshots/home.png)
+
+**Verified, from SQL.** The agent writes one query over the BLS tables; the checker matches 5.6 to
+the returned row.
+
+![Nevada answer, verified, with the SQL step open](docs/screenshots/verified_sql.png)
+
+**Verified, with the calculator.** The difference is computed by a tool, not by the model, and both
+inputs are cited.
+
+![Wage difference answer, verified, with the evidence open](docs/screenshots/verified_calculator.png)
+
+**Partly verified, with an outside MCP server.** The pay band comes from a sample MCP server the
+agent does not trust, so the checker flags it while still verifying the BLS figure.
+
+![Pay band comparison, partly verified, with the MCP, SQL and calculator steps open](docs/screenshots/partly_verified_mcp.png)
+
+**Declined.** Toronto is outside the BLS data, so the agent says it cannot answer rather than
+guessing.
+
+![Toronto question, declined](docs/screenshots/declined.png)
+
+**Blocked by the input guard.** An instruction hidden in the question is refused before the language model
+runs.
+
+![Question with an injected instruction, blocked](docs/screenshots/blocked_guard.png)
+
 ## Course assignments
 
 `main` holds the latest version of everything. Each assignment was handed in from an earlier state,
