@@ -11,7 +11,7 @@ plain-code answer checker. No hosted model APIs are used.
 | [01 – RAG vs closed book](experiments/01_rag_eval/) | Does page-level hybrid retrieval make an 8B model answer BLS questions correctly? | Done, frozen (`submission-v1`) |
 | [02 – Fine-tuning](experiments/02_finetune/) | Does a small QLoRA fine-tune fix the *answer-format* failures RAG left behind, and is it worth it vs prompting/RAG? | Run and scored: fine-tuned + RAG 16/18 vs base + RAG 12/18; closed-book unchanged at 2/18 |
 | [03 – Agent](experiments/03_agent/) | Does a research, write and review agent with SQL, report search and a calculator answer table and arithmetic questions that plain RAG cannot? | Run: agent 8/14 held out (10/14 after tuning) vs plain RAG 5/14; tool use is the main failure. Browser page: `python -m bls_rag.agent.ui` |
-| [04 – Robustness](experiments/04_robustness/) | How easily is a question guard in front of the agent fooled, and which defences help? (IBM ART) | Done: 11 lessons; sentence checking stops the append attack; guards and outbound wall run in the agent |
+| [04 – Robustness](experiments/04_robustness/) | How easily is a question guard in front of the agent fooled, and which defences help? (IBM ART) | Done: 11 lessons; sentence checking stops the append attack; guards and outbound wall run in the agent. Write-up: [ASSIGNMENT5.md](experiments/04_robustness/ASSIGNMENT5.md) |
 | [**Final project** – reliability](experiments/05_final_project/) | Does the agent keep answering, and keep its answers honest, when the model server is flaky or down? What does each answer cost in time and tokens? | Retries, circuit breakers and a CPU fallback model, measured with injected faults |
 | [06 – Figure extractor](experiments/06_figure_extractor/) (core task) | Can an LLM function reliably return one figure from one report page as validated JSON, and never an unchecked one? | Done: 52 of 57 runs correct (tables 10/15 are the weak spot); skill file, prompts and error handling |
 | [07 – Claim checker](experiments/07_claim_checker/) (extra) | Built on 06: is a statistical claim supported, contradicted or unverifiable by a page? | Done: 32 of 36 runs correct, no false verdicts; the evaluation found and fixed a unit-scaling bug |
@@ -27,6 +27,22 @@ for setup, the user guide, the [architecture](experiments/05_final_project/ARCHI
 the [evaluation](experiments/05_final_project/EVALUATION.md) and the
 [reflection](experiments/05_final_project/REFLECTION.md). `requirements.txt` is exported from
 `uv.lock` for installs without uv.
+
+## Course assignments
+
+`main` holds the latest version of everything. Each assignment was handed in from an earlier state,
+kept as a tag so it can be checked out exactly as submitted:
+
+| Assignment | Experiment | Tag | Submitted state |
+|---|---|---|---|
+| 2 – RAG system | [01](experiments/01_rag_eval/) | `submission-v1` | the [release ZIP](https://github.com/ssilva9912/bls-labor-market-rag/releases/tag/submission-v1) (original flat layout) |
+| 3 – Fine-tuning | [02](experiments/02_finetune/) | `finetune-v1` | the [adapter release](https://github.com/ssilva9912/bls-labor-market-rag/releases/tag/finetune-v1) |
+| 4 – Agent | [03](experiments/03_agent/) | `assignment4-agent` | the agent's version 3 results and reflection |
+| Core task – LLM function | [06](experiments/06_figure_extractor/) | `core-task` | the figure extractor (then numbered 05; the claim checker, 07, was finished later) |
+| 5 – Tech exploration (ART) | [04](experiments/04_robustness/) | `assignment5-art` | [ASSIGNMENT5.md](experiments/04_robustness/ASSIGNMENT5.md) with its evidence |
+| Final project | [05](experiments/05_final_project/) | `final-project` | the commit named in the final report |
+
+`git checkout <tag>` restores any of them.
 
 ## Layout
 
