@@ -1,0 +1,21 @@
+[
+  {"id": "F01", "category": "follow-up", "turns": [
+    {"question": "What was Washington's annual average unemployment rate in 2024?", "required": [[4.5]]},
+    {"question": "And Oregon's?", "required": [[4.2]]},
+    {"question": "Which of the two was higher?", "required": [["Washington"]]}]},
+  {"id": "F02", "category": "follow-up", "turns": [
+    {"question": "What is the national mean annual wage for software developers?", "required": [[144570]]},
+    {"question": "How about data scientists?", "required": [[124590]]},
+    {"question": "What is the difference between the two?", "required": [[19980]]}]},
+  {"id": "F03", "category": "follow-up", "turns": [
+    {"question": "Which state had the highest annual average unemployment rate in 2024?", "required": [["Nevada"], [5.6]]},
+    {"question": "What was its rate in 2023?", "required": [[5.2]]}]},
+  {"id": "F04", "category": "follow-up", "turns": [
+    {"question": "What was the seasonally adjusted unemployment rate in California in December 2024?", "required": [[5.5], ["preliminar"]]},
+    {"question": "And in Texas?", "required": [[4.2], ["preliminar"]]}]},
+  {"id": "F05", "category": "memory", "memories": ["My state is Washington."], "turns": [
+    {"question": "What was the annual average unemployment rate in my state in 2024?", "required": [[4.5]]},
+    {"question": "How many people were unemployed there in 2024, on average?", "required": [[182, 182000]]}]},
+  {"id": "F06", "category": "memory", "memories": ["I benchmark pay for database administrators."], "turns": [
+    {"question": "What is the national mean annual wage for the occupation I benchmark?", "required": [[107440]]}]}
+]

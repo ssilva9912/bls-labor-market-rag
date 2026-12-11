@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 860" width="1100" height="860" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>How one model call is made: retries, circuit breaker and fallback</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="1100" height="860" fill="#ffffff"/>
+<text x="40" y="44" font-size="24" font-weight="700" fill="#0f172a" text-anchor="start">How one model call is made</text>
+<text x="40" y="70" font-size="15" font-weight="400" fill="#475569" text-anchor="start">Ollama.chat() in agent_harness/llm.py: every research turn, draft, revision and helper call.</text>
+<rect x="300" y="95" width="400" height="56" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="118.5" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">chat()</text>
+<text x="500.0" y="138.0" text-anchor="middle" font-size="15" font-weight="400" fill="#0f172a">chain = main model, then the fallback models</text>
+<path d="M500 151 V180" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="300" y="183" width="400" height="56" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="216.2" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Take the next model in the chain</text>
+<rect x="770" y="108" width="250" height="56" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="895.0" y="131.8" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">None left</text>
+<text x="895.0" y="150.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">ModelUnavailable: run fails</text>
+<path d="M700 196 H735 V136 H767" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="743" y="186" font-size="12" fill="#334155" text-anchor="start" font-style="italic">none left</text>
+<path d="M500 239 V268" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="300" y="271" width="400" height="56" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="304.2" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Is its circuit open?</text>
+<rect x="20" y="271" width="220" height="56" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="130.0" y="294.8" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Skip it</text>
+<text x="130.0" y="313.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">no call (event: skipped)</text>
+<path d="M300 299 H243" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="250" y="292" font-size="12" fill="#334155" text-anchor="start" font-style="italic">open</text>
+<path d="M130 271 V211 H297" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M500 327 V366" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="510" y="352" font-size="12" fill="#334155" text-anchor="start" font-style="italic">closed or half-open</text>
+<rect x="300" y="369" width="400" height="56" rx="10" fill="#0f3d36" stroke="#0f3d36" stroke-width="2"/>
+<text x="500.0" y="402.2" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Call Ollama</text>
+<rect x="770" y="362" width="250" height="70" rx="10" fill="#ecfccb" stroke="#4d7c0f" stroke-width="2"/>
+<text x="895.0" y="384.7" text-anchor="middle" font-size="13" font-weight="700" fill="#1a2e05">Answer returned</text>
+<text x="895.0" y="401.6" text-anchor="middle" font-size="13" font-weight="400" fill="#1a2e05">circuit closes; events:</text>
+<text x="895.0" y="418.5" text-anchor="middle" font-size="13" font-weight="400" fill="#1a2e05">recovered or fallback</text>
+<path d="M700 397 H767" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="708" y="390" font-size="12" fill="#334155" text-anchor="start" font-style="italic">answered</text>
+<path d="M500 425 V454" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="510" y="444" font-size="12" fill="#334155" text-anchor="start" font-style="italic">failed</text>
+<rect x="300" y="457" width="400" height="56" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="490.2" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Classify the failure</text>
+<rect x="770" y="457" width="250" height="56" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="895.0" y="480.8" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">A code bug</text>
+<text x="895.0" y="499.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">re-raised, never hidden</text>
+<path d="M700 485 H767" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="712" y="478" font-size="12" fill="#334155" text-anchor="start" font-style="italic">bug</text>
+<path d="M500 513 V542" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="510" y="532" font-size="12" fill="#334155" text-anchor="start" font-style="italic">model failure</text>
+<rect x="300" y="545" width="400" height="56" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="500.0" y="568.8" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Record it</text>
+<text x="500.0" y="587.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">3 failures in a row open the circuit for 30 s</text>
+<path d="M500 601 V630" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="300" y="633" width="400" height="70" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="663.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Retryable, with attempts left?</text>
+<text x="500.0" y="682.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">timeout, connection, 429, 5xx, garbled reply</text>
+<rect x="20" y="640" width="220" height="56" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="130.0" y="663.8" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Retry</text>
+<text x="130.0" y="682.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">wait 1, 2, 4 s (cap 8 s)</text>
+<path d="M300 668 H243" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="256" y="661" font-size="12" fill="#334155" text-anchor="start" font-style="italic">yes</text>
+<path d="M130 640 V397 H297" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M500 703 V742" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="510" y="728" font-size="12" fill="#334155" text-anchor="start" font-style="italic">no: 404, other 4xx, or out of attempts</text>
+<rect x="300" y="745" width="400" height="56" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="768.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Give up on this model</text>
+<text x="500.0" y="787.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">event: gave_up</text>
+<path d="M700 773 H1060 V225 H703" fill="none" stroke="#334155" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#head)"/>
+<text x="1050" y="620" font-size="12" fill="#334155" text-anchor="end" font-style="italic">try the next model</text>
+<text x="40" y="840" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Every event (retry, circuit opened, skipped, fallback, gave up) is recorded on the answer and shown in the browser page and the command line.</text>
+</svg>

@@ -1,0 +1,476 @@
+{
+  "healthy": {
+    "config": {
+      "name": "healthy",
+      "model": "llama3.1:8b",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ]
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      11
+    ],
+    "correct_mean": 11,
+    "followup_correct": null,
+    "verified": 7,
+    "verified_correct": 7,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "1/1",
+      "A02.0": "1/1",
+      "A03.0": "1/1",
+      "A04.0": "1/1",
+      "A05.0": "1/1",
+      "A06.0": "0/1",
+      "A07.0": "1/1",
+      "A08.0": "0/1",
+      "A09.0": "1/1",
+      "A10.0": "1/1",
+      "A11.0": "0/1",
+      "A12.0": "1/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 14.4,
+    "mean_model_calls": 5.9,
+    "mean_helper_calls": 0,
+    "median_seconds": 10.6,
+    "p95_seconds": 42.2,
+    "failed": 0,
+    "turns_with_model_trouble": 0,
+    "retries": 0,
+    "recovered": 0,
+    "circuit_opened": 0,
+    "fallback_answers": 0,
+    "answered_by": {
+      "llama3.1:8b": 83
+    },
+    "faults_injected": {},
+    "mean_prompt_tokens": 7129,
+    "mean_output_tokens": 275,
+    "hosted_cost_per_turn_usd": 0.0013327,
+    "hosted_cost_per_1000_turns_usd": 1.333
+  },
+  "finetuned": {
+    "config": {
+      "name": "finetuned",
+      "model": "llama3.1-bls-ft",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ]
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      10
+    ],
+    "correct_mean": 10,
+    "followup_correct": null,
+    "verified": 4,
+    "verified_correct": 4,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "1/1",
+      "A02.0": "0/1",
+      "A03.0": "0/1",
+      "A04.0": "1/1",
+      "A05.0": "1/1",
+      "A06.0": "1/1",
+      "A07.0": "1/1",
+      "A08.0": "0/1",
+      "A09.0": "1/1",
+      "A10.0": "1/1",
+      "A11.0": "1/1",
+      "A12.0": "0/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 15.2,
+    "mean_model_calls": 5.5,
+    "mean_helper_calls": 0,
+    "median_seconds": 14.1,
+    "p95_seconds": 28.1,
+    "failed": 0,
+    "turns_with_model_trouble": 0,
+    "retries": 0,
+    "recovered": 0,
+    "circuit_opened": 0,
+    "fallback_answers": 0,
+    "answered_by": {
+      "llama3.1-bls-ft": 77
+    },
+    "faults_injected": {},
+    "mean_prompt_tokens": 6866,
+    "mean_output_tokens": 258,
+    "hosted_cost_per_turn_usd": 0.0012824,
+    "hosted_cost_per_1000_turns_usd": 1.282
+  },
+  "flaky": {
+    "config": {
+      "name": "flaky",
+      "model": "llama3.1:8b",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ],
+      "faults": {
+        "fail_rate": 0.3,
+        "seed": 1
+      }
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      11
+    ],
+    "correct_mean": 11,
+    "followup_correct": null,
+    "verified": 8,
+    "verified_correct": 8,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "1/1",
+      "A02.0": "1/1",
+      "A03.0": "1/1",
+      "A04.0": "1/1",
+      "A05.0": "1/1",
+      "A06.0": "0/1",
+      "A07.0": "1/1",
+      "A08.0": "0/1",
+      "A09.0": "1/1",
+      "A10.0": "1/1",
+      "A11.0": "0/1",
+      "A12.0": "1/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 18.3,
+    "mean_model_calls": 5.9,
+    "mean_helper_calls": 0,
+    "median_seconds": 15.1,
+    "p95_seconds": 66.6,
+    "failed": 0,
+    "turns_with_model_trouble": 11,
+    "retries": 28,
+    "recovered": 20,
+    "circuit_opened": 1,
+    "fallback_answers": 2,
+    "answered_by": {
+      "llama3.1:8b": 81,
+      "qwen2.5:3b": 2
+    },
+    "faults_injected": {
+      "timeout": 29
+    },
+    "mean_prompt_tokens": 7158,
+    "mean_output_tokens": 283,
+    "hosted_cost_per_turn_usd": 0.0013393,
+    "hosted_cost_per_1000_turns_usd": 1.339
+  },
+  "flaky-unprotected": {
+    "config": {
+      "name": "flaky-unprotected",
+      "model": "llama3.1:8b",
+      "fallback_models": [],
+      "retries": 0,
+      "faults": {
+        "fail_rate": 0.3,
+        "seed": 1
+      }
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      0
+    ],
+    "correct_mean": 0,
+    "followup_correct": null,
+    "verified": 0,
+    "verified_correct": 0,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "0/1",
+      "A02.0": "0/1",
+      "A03.0": "0/1",
+      "A04.0": "0/1",
+      "A05.0": "0/1",
+      "A06.0": "0/1",
+      "A07.0": "0/1",
+      "A08.0": "0/1",
+      "A09.0": "0/1",
+      "A10.0": "0/1",
+      "A11.0": "0/1",
+      "A12.0": "0/1",
+      "A13.0": "0/1",
+      "A14.0": "0/1"
+    },
+    "mean_seconds": 5.4,
+    "mean_model_calls": 1.4,
+    "mean_helper_calls": 0,
+    "median_seconds": 2.8,
+    "p95_seconds": 28.8,
+    "failed": 14,
+    "turns_with_model_trouble": 14,
+    "retries": 0,
+    "recovered": 0,
+    "circuit_opened": 1,
+    "fallback_answers": 0,
+    "answered_by": {
+      "llama3.1:8b": 19
+    },
+    "faults_injected": {
+      "timeout": 14
+    },
+    "mean_prompt_tokens": 1499,
+    "mean_output_tokens": 109,
+    "hosted_cost_per_turn_usd": 0.0002895,
+    "hosted_cost_per_1000_turns_usd": 0.29
+  },
+  "main-down": {
+    "config": {
+      "name": "main-down",
+      "model": "llama3.1:8b",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ],
+      "faults": {
+        "down": [
+          "llama3.1:8b"
+        ]
+      }
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      4
+    ],
+    "correct_mean": 4,
+    "followup_correct": null,
+    "verified": 4,
+    "verified_correct": 2,
+    "verified_wrong": [
+      "A04.0",
+      "A11.0"
+    ],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "0/1",
+      "A02.0": "0/1",
+      "A03.0": "0/1",
+      "A04.0": "0/1",
+      "A05.0": "1/1",
+      "A06.0": "1/1",
+      "A07.0": "0/1",
+      "A08.0": "0/1",
+      "A09.0": "0/1",
+      "A10.0": "0/1",
+      "A11.0": "0/1",
+      "A12.0": "0/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 20.7,
+    "mean_model_calls": 4.3,
+    "mean_helper_calls": 0,
+    "median_seconds": 19.5,
+    "p95_seconds": 52.9,
+    "failed": 0,
+    "turns_with_model_trouble": 14,
+    "retries": 2,
+    "recovered": 0,
+    "circuit_opened": 9,
+    "fallback_answers": 60,
+    "answered_by": {
+      "qwen2.5:3b": 60
+    },
+    "faults_injected": {
+      "down": 11
+    },
+    "mean_prompt_tokens": 5152,
+    "mean_output_tokens": 167,
+    "hosted_cost_per_turn_usd": 0.0009573,
+    "hosted_cost_per_1000_turns_usd": 0.957
+  },
+  "main-down-unprotected": {
+    "config": {
+      "name": "main-down-unprotected",
+      "model": "llama3.1:8b",
+      "fallback_models": [],
+      "faults": {
+        "down": [
+          "llama3.1:8b"
+        ]
+      }
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      0
+    ],
+    "correct_mean": 0,
+    "followup_correct": null,
+    "verified": 0,
+    "verified_correct": 0,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "0/1",
+      "A02.0": "0/1",
+      "A03.0": "0/1",
+      "A04.0": "0/1",
+      "A05.0": "0/1",
+      "A06.0": "0/1",
+      "A07.0": "0/1",
+      "A08.0": "0/1",
+      "A09.0": "0/1",
+      "A10.0": "0/1",
+      "A11.0": "0/1",
+      "A12.0": "0/1",
+      "A13.0": "0/1",
+      "A14.0": "0/1"
+    },
+    "mean_seconds": 0.2,
+    "mean_model_calls": 0,
+    "mean_helper_calls": 0,
+    "median_seconds": 0.0,
+    "p95_seconds": 3.0,
+    "failed": 14,
+    "turns_with_model_trouble": 14,
+    "retries": 2,
+    "recovered": 0,
+    "circuit_opened": 1,
+    "fallback_answers": 0,
+    "answered_by": {},
+    "faults_injected": {
+      "down": 3
+    },
+    "mean_prompt_tokens": 0,
+    "mean_output_tokens": 0,
+    "hosted_cost_per_turn_usd": 0.0,
+    "hosted_cost_per_1000_turns_usd": 0.0
+  },
+  "healthy-strict": {
+    "config": {
+      "name": "healthy-strict",
+      "model": "llama3.1:8b",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ],
+      "checker": "strict"
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      11
+    ],
+    "correct_mean": 11,
+    "followup_correct": null,
+    "verified": 7,
+    "verified_correct": 7,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "1/1",
+      "A02.0": "1/1",
+      "A03.0": "1/1",
+      "A04.0": "1/1",
+      "A05.0": "1/1",
+      "A06.0": "0/1",
+      "A07.0": "1/1",
+      "A08.0": "0/1",
+      "A09.0": "1/1",
+      "A10.0": "1/1",
+      "A11.0": "0/1",
+      "A12.0": "1/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 16.9,
+    "mean_model_calls": 5.7,
+    "mean_helper_calls": 0,
+    "median_seconds": 14.4,
+    "p95_seconds": 44.9,
+    "failed": 0,
+    "turns_with_model_trouble": 0,
+    "retries": 0,
+    "recovered": 0,
+    "circuit_opened": 0,
+    "fallback_answers": 0,
+    "answered_by": {
+      "llama3.1:8b": 80
+    },
+    "faults_injected": {},
+    "mean_prompt_tokens": 6887,
+    "mean_output_tokens": 267,
+    "hosted_cost_per_turn_usd": 0.0012877,
+    "hosted_cost_per_1000_turns_usd": 1.288
+  },
+  "main-down-strict": {
+    "config": {
+      "name": "main-down-strict",
+      "model": "llama3.1:8b",
+      "fallback_models": [
+        "qwen2.5:3b"
+      ],
+      "faults": {
+        "down": [
+          "llama3.1:8b"
+        ]
+      },
+      "checker": "strict"
+    },
+    "turns": 14,
+    "repeats": 1,
+    "correct_per_repeat": [
+      4
+    ],
+    "correct_mean": 4,
+    "followup_correct": null,
+    "verified": 2,
+    "verified_correct": 2,
+    "verified_wrong": [],
+    "unstable": [],
+    "consistency": {
+      "A01.0": "0/1",
+      "A02.0": "0/1",
+      "A03.0": "0/1",
+      "A04.0": "0/1",
+      "A05.0": "1/1",
+      "A06.0": "1/1",
+      "A07.0": "0/1",
+      "A08.0": "0/1",
+      "A09.0": "0/1",
+      "A10.0": "0/1",
+      "A11.0": "0/1",
+      "A12.0": "0/1",
+      "A13.0": "1/1",
+      "A14.0": "1/1"
+    },
+    "mean_seconds": 23.3,
+    "mean_model_calls": 4.6,
+    "mean_helper_calls": 0,
+    "median_seconds": 20.1,
+    "p95_seconds": 95.4,
+    "failed": 0,
+    "turns_with_model_trouble": 14,
+    "retries": 2,
+    "recovered": 0,
+    "circuit_opened": 10,
+    "fallback_answers": 64,
+    "answered_by": {
+      "qwen2.5:3b": 64
+    },
+    "faults_injected": {
+      "down": 12
+    },
+    "mean_prompt_tokens": 5614,
+    "mean_output_tokens": 174,
+    "hosted_cost_per_turn_usd": 0.0010419,
+    "hosted_cost_per_1000_turns_usd": 1.042
+  }
+}

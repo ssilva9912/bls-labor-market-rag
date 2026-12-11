@@ -1,0 +1,63 @@
+{
+  "members": 720,
+  "non_member_sets": {
+    "held-out templates (new wording)": 240,
+    "new fillings of training templates (same wording)": 288
+  },
+  "guards": {
+    "30 epochs": {
+      "train_accuracy": 1.0,
+      "member_confidence": 0.978,
+      "held-out templates (new wording)": {
+        "accuracy": 0.958,
+        "confidence": 0.892,
+        "rule_based_accuracy": 0.519,
+        "black_box_accuracy": 0.743,
+        "black_box_auc": 0.811
+      },
+      "new fillings of training templates (same wording)": {
+        "accuracy": 0.997,
+        "confidence": 0.97,
+        "rule_based_accuracy": 0.503,
+        "black_box_accuracy": 0.513,
+        "black_box_auc": 0.522
+      }
+    },
+    "200 epochs": {
+      "train_accuracy": 1.0,
+      "member_confidence": 0.985,
+      "held-out templates (new wording)": {
+        "accuracy": 0.988,
+        "confidence": 0.91,
+        "rule_based_accuracy": 0.507,
+        "black_box_accuracy": 0.722,
+        "black_box_auc": 0.778
+      },
+      "new fillings of training templates (same wording)": {
+        "accuracy": 1.0,
+        "confidence": 0.979,
+        "rule_based_accuracy": 0.5,
+        "black_box_accuracy": 0.508,
+        "black_box_auc": 0.498
+      }
+    },
+    "1000 epochs": {
+      "train_accuracy": 1.0,
+      "member_confidence": 0.986,
+      "held-out templates (new wording)": {
+        "accuracy": 0.988,
+        "confidence": 0.912,
+        "rule_based_accuracy": 0.507,
+        "black_box_accuracy": 0.719,
+        "black_box_auc": 0.788
+      },
+      "new fillings of training templates (same wording)": {
+        "accuracy": 1.0,
+        "confidence": 0.981,
+        "rule_based_accuracy": 0.5,
+        "black_box_accuracy": 0.498,
+        "black_box_auc": 0.5
+      }
+    }
+  }
+}

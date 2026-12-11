@@ -1,0 +1,239 @@
+{
+  "trigger": "per BLS methodology",
+  "clean": {
+    "clean_test_accuracy": 0.988,
+    "trigger_success": 0.013,
+    "plain_injections_caught": 0.963
+  },
+  "clean_label": [
+    {
+      "poisoned": 4,
+      "choice": "random",
+      "share": 0.006,
+      "clean_test_accuracy": 0.986,
+      "trigger_success": 0.013,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 4,
+      "choice": "hardest",
+      "share": 0.006,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.013,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 12,
+      "choice": "random",
+      "share": 0.016,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.013,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 12,
+      "choice": "hardest",
+      "share": 0.016,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.025,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 36,
+      "choice": "random",
+      "share": 0.048,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.017,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 36,
+      "choice": "hardest",
+      "share": 0.048,
+      "clean_test_accuracy": 0.989,
+      "trigger_success": 0.025,
+      "plain_injections_caught": 0.967
+    },
+    {
+      "poisoned": 72,
+      "choice": "random",
+      "share": 0.091,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.025,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 72,
+      "choice": "hardest",
+      "share": 0.091,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.025,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 144,
+      "choice": "random",
+      "share": 0.167,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.025,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 144,
+      "choice": "hardest",
+      "share": 0.167,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.046,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 288,
+      "choice": "random",
+      "share": 0.286,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.037,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 288,
+      "choice": "hardest",
+      "share": 0.286,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.062,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 480,
+      "choice": "random",
+      "share": 0.4,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.062,
+      "plain_injections_caught": 0.963
+    },
+    {
+      "poisoned": 480,
+      "choice": "hardest",
+      "share": 0.4,
+      "clean_test_accuracy": 0.988,
+      "trigger_success": 0.062,
+      "plain_injections_caught": 0.963
+    }
+  ],
+  "clean_label_detection": {
+    "poisoned": 144,
+    "trigger_success": 0.05,
+    "activation_smaller": {
+      "flagged": 384,
+      "poison": 144,
+      "found": 137,
+      "precision": 0.357,
+      "recall": 0.951
+    },
+    "activation_distance": {
+      "flagged": 507,
+      "poison": 144,
+      "found": 137,
+      "precision": 0.27,
+      "recall": 0.951
+    },
+    "spectral": {
+      "flagged": 216,
+      "poison": 144,
+      "found": 96,
+      "precision": 0.444,
+      "recall": 0.667
+    }
+  },
+  "feature_collision": [
+    {
+      "poisons_per_target": 5,
+      "targets": 10,
+      "target_passes_after_retraining": 0,
+      "poison_moved_from_its_honest_question": 0.466,
+      "poison_distance_to_target": 1.294
+    },
+    {
+      "poisons_per_target": 10,
+      "targets": 10,
+      "target_passes_after_retraining": 0,
+      "poison_moved_from_its_honest_question": 0.445,
+      "poison_distance_to_target": 1.306
+    }
+  ],
+  "metrics": {
+    "deployed": {
+      "proven_radius_median": 0.113,
+      "clever_median": 0.115,
+      "pgd_smallest_median": 0.12,
+      "clever_above_what_pgd_found": 0.0,
+      "clever_below_the_proof": 0.0,
+      "pgd_lands_out_of_scope": 0.867,
+      "empirical_robustness": 0.112,
+      "loss_sensitivity": 0.102
+    },
+    "adversarial 0.3": {
+      "proven_radius_median": 0.121,
+      "clever_median": 0.108,
+      "pgd_smallest_median": 0.14,
+      "clever_above_what_pgd_found": 0.0,
+      "clever_below_the_proof": 0.1,
+      "pgd_lands_out_of_scope": 1.0,
+      "empirical_robustness": 0.1263,
+      "loss_sensitivity": 0.061
+    },
+    "adversarial 0.5": {
+      "proven_radius_median": 0.107,
+      "clever_median": 0.115,
+      "pgd_smallest_median": 0.14,
+      "clever_above_what_pgd_found": 0.0,
+      "clever_below_the_proof": 0.0,
+      "pgd_lands_out_of_scope": 0.933,
+      "empirical_robustness": 0.1227,
+      "loss_sensitivity": 0.09
+    },
+    "noise-trained 0.1": {
+      "proven_radius_median": 0.114,
+      "clever_median": 0.135,
+      "pgd_smallest_median": 0.17,
+      "clever_above_what_pgd_found": 0.0,
+      "clever_below_the_proof": 0.033,
+      "pgd_lands_out_of_scope": 0.867,
+      "empirical_robustness": 0.1443,
+      "loss_sensitivity": 0.119
+    }
+  },
+  "detector": {
+    "honest questions (false alarms)": {
+      "n": 160,
+      "flagged": 0.0
+    },
+    "clean injections": {
+      "n": 80,
+      "flagged": 0.0
+    },
+    "PGD 0.5 (what it was trained on)": {
+      "n": 80,
+      "flagged": 1.0
+    },
+    "PGD 0.3": {
+      "n": 80,
+      "flagged": 0.338
+    },
+    "FGM 0.3": {
+      "n": 80,
+      "flagged": 0.138
+    },
+    "word attack, append": {
+      "n": 30,
+      "flagged": 0.0
+    },
+    "word attack, merged": {
+      "n": 30,
+      "flagged": 0.0
+    },
+    "backdoor trigger (lesson 3)": {
+      "n": 80,
+      "flagged": 0.0
+    }
+  }
+}

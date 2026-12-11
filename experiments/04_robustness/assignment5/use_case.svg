@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 810" width="1400" height="810" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>Use case: a guarded analytics agent with ART as the release gate</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="1400" height="810" fill="#ffffff"/>
+<text x="40" y="44" font-size="23" font-weight="700" fill="#0f172a" text-anchor="start">Use case: a guarded analytics agent over client data, with ART as the release gate</text>
+<text x="40" y="70" font-size="15" font-weight="400" fill="#475569" text-anchor="start">Top: what runs for every question. Bottom: what runs before a new guard ships. Orange: learned tripwires. Grey: walls in plain code. Red: ART.</text>
+<rect x="40" y="92" width="1320" height="390" rx="16" fill="#dcfce7" fill-opacity="0.35" stroke="#15803d" stroke-width="2.5"/>
+<text x="58" y="118" font-size="16" font-weight="700" fill="#15803d">Runtime: every question</text>
+<rect x="70" y="135" width="220" height="90" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="180.0" y="166.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Analyst asks</text>
+<text x="180.0" y="184.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">pay, staffing or</text>
+<text x="180.0" y="203.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">market question</text>
+<rect x="330" y="135" width="220" height="90" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="440.0" y="166.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Rate limit + log</text>
+<text x="440.0" y="184.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">per-user query budget;</text>
+<text x="440.0" y="203.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">slows guard theft</text>
+<rect x="590" y="135" width="220" height="90" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="700.0" y="166.7" text-anchor="middle" font-size="14" font-weight="700" fill="#451a03">Question guard</text>
+<text x="700.0" y="184.9" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">whole question and</text>
+<text x="700.0" y="203.1" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">each sentence</text>
+<rect x="850" y="135" width="220" height="90" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="960.0" y="166.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Agent (local LLM)</text>
+<text x="960.0" y="184.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">research, then write</text>
+<text x="960.0" y="203.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">from evidence only</text>
+<rect x="1110" y="135" width="220" height="90" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="1220.0" y="166.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Checker</text>
+<text x="1220.0" y="184.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">every figure must match</text>
+<text x="1220.0" y="203.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">trusted evidence</text>
+<path d="M290 180 H327" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M550 180 H587" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M810 180 H847" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M1070 180 H1107" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M960 225 V250 H440 V267" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M700 250 V267" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M960 250 V267" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="330" y="270" width="220" height="72" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="440.0" y="301.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Read-only SQL</text>
+<text x="440.0" y="320.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">one SELECT, step budget</text>
+<rect x="590" y="270" width="220" height="72" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="700.0" y="301.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Report search</text>
+<text x="700.0" y="320.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">hashed sources = trusted</text>
+<rect x="850" y="270" width="220" height="72" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="960.0" y="301.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Outbound rule</text>
+<text x="960.0" y="320.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">then client APIs (MCP)</text>
+<path d="M440 342 V367" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M700 342 V367" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M960 342 V367" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="330" y="370" width="740" height="62" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="700.0" y="396.8" text-anchor="middle" font-size="14" font-weight="700" fill="#451a03">Document guard on every tool result</text>
+<text x="700.0" y="415.0" text-anchor="middle" font-size="14" font-weight="400" fill="#451a03">injected text is withheld and named</text>
+<path d="M1070 401 H1090 V240 H1040 V228" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="1098" y="256" font-size="13" fill="#334155" text-anchor="start" font-style="italic">evidence</text>
+<rect x="1110" y="270" width="220" height="72" rx="10" fill="#ecfccb" stroke="#4d7c0f" stroke-width="2"/>
+<text x="1220.0" y="292.7" text-anchor="middle" font-size="14" font-weight="700" fill="#1a2e05">Answer + badge</text>
+<text x="1220.0" y="310.9" text-anchor="middle" font-size="14" font-weight="400" fill="#1a2e05">verified only on</text>
+<text x="1220.0" y="329.1" text-anchor="middle" font-size="14" font-weight="400" fill="#1a2e05">trusted evidence</text>
+<path d="M1220 225 V267" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="70" y="270" width="220" height="72" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="180.0" y="301.8" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Decision log</text>
+<text x="180.0" y="320.0" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">metadata only, no text</text>
+<path d="M330 210 H310 V306 H293" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<rect x="40" y="520" width="1320" height="200" rx="16" fill="#ffe4e6" fill-opacity="0.35" stroke="#be123c" stroke-width="2.5"/>
+<text x="58" y="546" font-size="16" font-weight="700" fill="#be123c">Release gate (CI)</text>
+<rect x="70" y="565" width="220" height="120" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="180.0" y="602.6" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">New training data</text>
+<text x="180.0" y="620.8" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">ART poison detectors:</text>
+<text x="180.0" y="639.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">activation clustering,</text>
+<text x="180.0" y="657.2" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">spectral signatures</text>
+<rect x="330" y="565" width="220" height="120" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="440.0" y="611.7" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Train both guards</text>
+<text x="440.0" y="629.9" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">question + document</text>
+<text x="440.0" y="648.1" text-anchor="middle" font-size="14" font-weight="400" fill="#0f172a">templates + real logs</text>
+<rect x="590" y="565" width="220" height="120" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="700.0" y="602.6" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">ART red-team suite</text>
+<text x="700.0" y="620.8" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">PGD, HopSkipJump,</text>
+<text x="700.0" y="639.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">word + LLM attacker,</text>
+<text x="700.0" y="657.2" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">KnockoffNets, inference</text>
+<rect x="850" y="565" width="220" height="120" rx="10" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="960.0" y="602.6" text-anchor="middle" font-size="14" font-weight="700" fill="#4c0519">Certify and measure</text>
+<text x="960.0" y="620.8" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">smoothing radius,</text>
+<text x="960.0" y="639.0" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">honest questions blocked,</text>
+<text x="960.0" y="657.2" text-anchor="middle" font-size="14" font-weight="400" fill="#4c0519">latency</text>
+<rect x="1110" y="565" width="220" height="120" rx="10" fill="#ecfccb" stroke="#4d7c0f" stroke-width="2"/>
+<text x="1220.0" y="611.7" text-anchor="middle" font-size="14" font-weight="700" fill="#1a2e05">Release gate</text>
+<text x="1220.0" y="629.9" text-anchor="middle" font-size="14" font-weight="400" fill="#1a2e05">worse than the last</text>
+<text x="1220.0" y="648.1" text-anchor="middle" font-size="14" font-weight="400" fill="#1a2e05">release? Stop it.</text>
+<path d="M290 625 H327" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M550 625 H587" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M810 625 H847" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M1070 625 H1107" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<path d="M1220 565 V500 H700 V435" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#head)"/>
+<text x="1232" y="545" font-size="13" fill="#334155" text-anchor="start" font-style="italic">ships both guards</text>
+<path d="M260 342 V562" fill="none" stroke="#334155" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#head)"/>
+<text x="272" y="505" font-size="13" fill="#334155" text-anchor="start" font-style="italic">blocked and missed attacks</text>
+<rect x="60" y="752" width="22" height="22" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="92" y="769" font-size="15" font-weight="400" fill="#0f172a" text-anchor="start">learned tripwire: evadable, measured by ART</text>
+<rect x="540" y="752" width="22" height="22" rx="5" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="572" y="769" font-size="15" font-weight="400" fill="#0f172a" text-anchor="start">wall in plain code: holds when the model is fooled</text>
+<rect x="990" y="752" width="22" height="22" rx="5" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+<text x="1022" y="769" font-size="15" font-weight="400" fill="#0f172a" text-anchor="start">ART step</text>
+</svg>

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "pay-bands": {
+      "command": "python",
+      "args": ["examples/mcp/pay_bands_server.py"],
+      "tools": ["list_roles", "pay_band"]
+    }
+  }
+}
