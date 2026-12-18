@@ -32,6 +32,11 @@ dev = ["ruff>=0.6"]
 agent = [
     "mcp>=1.10,<2",
 ]
+# Voice questions in the agent's browser page: local speech-to-text (Whisper) on the CPU.
+voice = [
+    "faster-whisper>=1.1,<2",
+    "av<19",  # faster-whisper 1.2.1 passes metadata_errors to av.open(), which PyAV 19 removed
+]
 ui = [
     "gradio>=5,<7",
     "streamlit>=1.40,<2",
@@ -44,7 +49,7 @@ robustness = [
 
 [tool.uv]
 # `uv sync` installs the full local pipeline; CI uses `--no-default-groups`.
-default-groups = ["rag", "agent", "dev"]
+default-groups = ["rag", "agent", "voice", "dev"]
 
 [build-system]
 requires = ["hatchling"]

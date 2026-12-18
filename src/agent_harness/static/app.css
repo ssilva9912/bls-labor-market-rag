@@ -225,5 +225,19 @@ th { color: var(--text-dim); }
 }
 .send-btn { width: 34px; height: 34px; border-radius: 8px; border: 0; background: var(--accent2); color: #0b1020; display: grid; place-items: center; flex: none; }
 .send-btn:disabled { opacity: .4; cursor: default; }
+.mic-btn {
+  width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  display: grid; place-items: center; flex: none;
+}
+.mic-btn[hidden] { display: none; }
+.mic-btn:hover:not(:disabled) { color: var(--text); border-color: var(--text-dim); }
+.mic-btn:disabled { opacity: .5; cursor: default; }
+.mic-btn.missing { opacity: .5; }
+.mic-btn .stop-icon, .mic-btn.recording .mic-icon { display: none; }
+.mic-btn.recording .stop-icon { display: block; }
+.mic-btn.recording, .mic-btn.recording:hover { color: var(--accent3); border-color: var(--accent3); background: var(--bad-bg); }
+.voice-status { font-size: 11px; color: var(--text-dim); margin-top: 6px; }
+.voice-status:empty { display: none; }
+.voice-status.error { color: var(--accent3); }
 .chat-hint { font-size: 10px; color: var(--text-muted); margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
 .chat-hint strong { color: var(--text-dim); }

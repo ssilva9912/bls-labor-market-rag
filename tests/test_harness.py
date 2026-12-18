@@ -1,12 +1,15 @@
 """The generic harness: memory, small-model helpers, the web server and the MCP client."""
 import importlib.util
+import io
 import json
 import tempfile
 import threading
 import time
 import unittest
+import wave
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest.mock import patch
 
 from agent_harness import Profile
 from agent_harness.engine import Result
@@ -14,6 +17,7 @@ from agent_harness.helpers import periods, rewrite_followup, search_query
 from agent_harness.llm import ModelUnavailable
 from agent_harness.memory import MemoryStore, memory_command
 from agent_harness.server import App, make_server
+from agent_harness.speech import SpeechError, SpeechUnavailable, Transcriber, decode
 
 ROOT = Path(__file__).parents[1]
 
@@ -189,6 +193,89 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call('POST', '/api/conversations/nope/ask', {'question': 'q'})[0], 404)
         self.assertEqual(self.call('POST', '/api/memories', {'text': 'x'}, {'Content-Type': 'text/plain'})[0], 415)
         self.assertEqual(self.call('POST', '/api/memories', {'text': ''})[0], 400)
+
+
+class VoiceTests(unittest.TestCase):
+    """The transcription route, with a stand-in for Whisper (nothing is downloaded or loaded)."""
+
+    setUp, call = ServerTests.setUp, ServerTests.call
+
+    class Speech:
+        model = 'stub'
+
+        def __init__(self, text='Which state?', error=None):
+            self.text, self.error, self.heard = text, error, []
+
+        def problem(self):
+            return str(self.error) if isinstance(self.error, SpeechUnavailable) else None
+
+        def transcribe(self, recording):
+            self.heard.append(recording)
+            if self.error:
+                raise self.error
+            return self.text
+
+    def record(self, body=b'sound', kind='audio/webm;codecs=opus'):
+        connection = HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+        self.addCleanup(connection.close)
+        connection.request('POST', '/api/transcribe', body=body, headers={'Content-Type': kind})
+        response = connection.getresponse()
+        return response.status, json.loads(response.read())
+
+    def test_a_recording_comes_back_as_text_and_is_not_asked(self):
+        self.app.speech = self.Speech()
+        self.assertEqual(self.record(), (200, {'text': 'Which state?'}))
+        self.assertEqual(self.app.speech.heard, [b'sound'])
+        self.assertEqual((self.app.jobs, self.call('GET', '/api/conversations')[1]), ({}, []))
+        self.app.speech = self.Speech(text='a' * 5000)
+        self.assertEqual(len(self.record()[1]['text']), 2000)  # never more than a question may hold
+
+    def test_bad_recordings_are_refused_before_transcription(self):
+        self.app.speech = self.Speech()
+        self.assertEqual(self.record(kind='text/plain')[0], 415)  # what another website could post
+        self.assertEqual(self.record(body=b'')[0], 400)
+        with patch('agent_harness.server.MAX_AUDIO', 3):
+            self.assertEqual(self.record()[0], 413)
+        self.assertEqual(self.app.speech.heard, [])
+        self.app.speech = self.Speech(error=SpeechError('Unreadable.'))
+        self.assertEqual(self.record(), (422, {'error': 'Unreadable.'}))
+
+    def test_status_says_whether_voice_is_off_ready_or_missing_something(self):
+        with patch('agent_harness.server.installed_models', return_value=[]):
+            self.assertIsNone(self.call('GET', '/api/status')[1]['voice'])
+            self.assertEqual(self.record()[0], 404)
+            self.app.speech = self.Speech()
+            self.assertEqual(self.call('GET', '/api/status')[1]['voice'],
+                             {'ready': True, 'problem': None, 'model': 'stub'})
+            self.app.speech = self.Speech(error=SpeechUnavailable('Run: x'))
+            self.assertEqual(self.call('GET', '/api/status')[1]['voice']['problem'], 'Run: x')
+            self.assertEqual(self.record(), (503, {'error': 'Run: x'}))
+
+    def test_without_the_package_the_message_says_what_to_install(self):
+        with patch('agent_harness.speech.importlib.util.find_spec', return_value=None):
+            self.assertIn('uv sync --group voice', Transcriber().problem())
+            with self.assertRaises(SpeechUnavailable):
+                Transcriber().transcribe(b'sound')
+
+
+@unittest.skipIf(importlib.util.find_spec('faster_whisper') is None, 'the voice dependency group is not installed')
+class DecodeTests(unittest.TestCase):
+    def test_wav_decodes_and_other_bytes_are_a_clear_error(self):
+        buffer = io.BytesIO()
+        with wave.open(buffer, 'wb') as out:
+            out.setparams((1, 2, 8000, 0, 'NONE', ''))
+            out.writeframes(bytes(16000))
+        self.assertAlmostEqual(len(decode(buffer.getvalue())), 16000, delta=200)  # one second, resampled to 16 kHz
+        for junk in (b'', b'nope' * 100, b'RIFF\x00\x00'):
+            with self.subTest(junk=junk[:8]), self.assertRaises(SpeechError):
+                decode(junk)
+
+    def test_long_recordings_are_refused(self):
+        speech = Transcriber()
+        speech._whisper = object()  # never reached
+        with patch('agent_harness.speech.decode', return_value=[0.0] * (91 * 16_000)), \
+                self.assertRaisesRegex(SpeechError, '90 seconds'):
+            speech.transcribe(b'sound')
 
 
 class BenchTests(unittest.TestCase):

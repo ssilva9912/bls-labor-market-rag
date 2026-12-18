@@ -128,7 +128,10 @@ def bls_profile() -> Profile:
                      'If a figure is preliminary, say so.'],
         review=ReviewRules(abstention=ABSTENTION, multipliers=(1, 1000), caveats=[PRELIMINARY]),
         examples=EXAMPLES, documents=PDF_DIR, default_model='llama3.1:8b', helper_model='qwen2.5:3b',
-        llm_settings=llm_settings(), guard=input_guard, guard_log=INDEX_DIR / 'guard' / 'guard_log.jsonl')
+        llm_settings=llm_settings(), guard=input_guard, guard_log=INDEX_DIR / 'guard' / 'guard_log.jsonl',
+        speech_prompt='A question about U.S. Bureau of Labor Statistics data: the seasonally adjusted unemployment rate, '
+                      'mean annual wages by occupation, payroll employment, Nevada, Washington, '
+                      'Seattle-Bellevue-Everett.')
 
 
 def input_guard():

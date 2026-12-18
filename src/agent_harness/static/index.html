@@ -71,12 +71,19 @@
     <div class="chat-input-area">
       <form class="chat-input-wrap" id="ask-form">
         <textarea id="question" rows="1" maxlength="2000" placeholder="Ask a question… (Enter to send, Shift+Enter for a new line)" aria-label="Question"></textarea>
+        <button class="mic-btn" id="mic" type="button" aria-label="Ask by voice" title="Ask by voice" hidden>
+          <svg class="mic-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/>
+          </svg>
+          <svg class="stop-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+        </button>
         <button class="send-btn" id="send" type="submit" aria-label="Send">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
             <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
           </svg>
         </button>
       </form>
+      <div class="voice-status" id="voice-status" role="status"></div>
       <div class="chat-hint" id="hint"></div>
     </div>
   </main>

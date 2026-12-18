@@ -111,6 +111,8 @@ async function loadStatus() {
   $('guard-badge').title = s.guard || 'No trained guard found: run experiment 04 train and train-docs.';
   $('guard-badge').classList.toggle('info', Boolean(s.guard));
   $('guard-toggle-row').hidden = !s.guard;
+  $('mic').hidden = !s.voice;
+  $('mic').classList.toggle('missing', Boolean(s.voice && !s.voice.ready));
   updateHint();
 }
 
@@ -551,6 +553,7 @@ $('ask-form').addEventListener('submit', event => {
   if (!question.trim() || state.busy) return;
   $('question').value = '';
   $('question').style.height = 'auto';
+  if (voice.phase === 'idle') voiceStatus('');
   ask(question);
 });
 $('question').addEventListener('keydown', event => {
@@ -561,6 +564,91 @@ $('question').addEventListener('input', () => {
   box.style.height = 'auto';
   box.style.height = Math.min(box.scrollHeight, 160) + 'px';
 });
+
+// ---- voice: record, transcribe on this computer, put the words in the question box to check before sending ----
+const MAX_RECORDING = 60;  // seconds
+const voice = {phase: 'idle', recorder: null, timer: 0, cancelled: false};
+
+function voiceStatus(text, isError = false) {
+  $('voice-status').textContent = text;
+  $('voice-status').classList.toggle('error', isError);
+}
+function setVoice(phase) {  // idle -> starting (asking for the microphone) -> recording -> transcribing -> idle
+  voice.phase = phase;
+  const label = phase === 'recording' ? 'Stop recording' : 'Ask by voice';
+  $('mic').classList.toggle('recording', phase === 'recording');
+  $('mic').disabled = phase === 'starting' || phase === 'transcribing';
+  $('mic').title = label;
+  $('mic').setAttribute('aria-label', label);
+}
+
+async function startRecording() {
+  const setup = state.status.voice;
+  if (!setup.ready) return voiceStatus(setup.problem, true);
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return voiceStatus('This browser cannot record audio.', true);
+  setVoice('starting');
+  voiceStatus('Allow the microphone to start…');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const recorder = voice.recorder = new MediaRecorder(stream);
+    const chunks = [], started = Date.now();
+    recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+    recorder.addEventListener('stop', () => {
+      clearInterval(voice.timer);
+      stream.getTracks().forEach(track => track.stop());  // turns the browser's microphone light off
+      if (voice.cancelled) { setVoice('idle'); voiceStatus('Recording discarded.'); }
+      else transcribe(new Blob(chunks, {type: recorder.mimeType || 'audio/webm'}));
+    });
+    voice.cancelled = false;
+    recorder.start();
+    const clock = el('span');
+    clock.setAttribute('aria-hidden', 'true');  // screen readers hear the message once, not every second
+    const tick = () => {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      if (seconds >= MAX_RECORDING) return stopRecording();
+      if (seconds) clock.textContent = ` ${seconds}s`;
+    };
+    setVoice('recording');
+    voiceStatus('Listening… click the square to finish, Esc to discard.');
+    $('voice-status').append(clock);
+    voice.timer = setInterval(tick, 250);
+  } catch (error) {
+    stream?.getTracks().forEach(track => track.stop());
+    setVoice('idle');
+    voiceStatus({NotAllowedError: 'The microphone is blocked. Allow it in the browser\'s site settings, then try again.',
+                 NotFoundError: 'No microphone was found.',
+                 NotReadableError: 'The microphone is in use by another program.'}[error.name] || `Could not record: ${error.message}`, true);
+  }
+}
+function stopRecording(cancelled = false) {
+  if (voice.phase !== 'recording' || voice.recorder.state === 'inactive') return;
+  voice.cancelled = cancelled;
+  voice.recorder.stop();
+}
+
+async function transcribe(recording) {
+  setVoice('transcribing');
+  voiceStatus('Writing down what you said…');
+  try {
+    const response = await fetch('/api/transcribe', {method: 'POST', headers: {'Content-Type': recording.type}, body: recording});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    if (!data.text) return voiceStatus('No speech was heard. Try again, closer to the microphone.', true);
+    const box = $('question');
+    box.value = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + data.text;
+    box.value = box.value.slice(0, box.maxLength);
+    box.dispatchEvent(new Event('input'));  // grows the box to fit
+    box.focus();
+    voiceStatus('Check the words, then press Enter to send.');
+  } catch (error) {
+    voiceStatus(error.message, true);
+  } finally {
+    setVoice('idle');
+  }
+}
+$('mic').addEventListener('click', () => { if (voice.phase === 'recording') stopRecording(); else if (voice.phase === 'idle') startRecording(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') stopRecording(true); });
 
 // ---- start -----------------------------------------------------------------------------------------------------------------
 (async () => {

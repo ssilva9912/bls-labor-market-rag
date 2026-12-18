@@ -68,6 +68,11 @@ runs.
 
 ![Question with an injected instruction, blocked](docs/screenshots/blocked_guard.png)
 
+**Ask by voice.** Click the microphone, speak, click again; the words land in the question box to be
+checked before they are sent.
+
+![Recording a question, then the transcript in the question box](docs/screenshots/voice_input.png)
+
 ## Course assignments
 
 `main` holds the latest version of everything. Each assignment was handed in from an earlier state,
@@ -152,6 +157,22 @@ chat model (base or fine-tuned), answer from the documents or closed-book, and
 see the pages the model was given, with a link that opens each PDF at that page.
 It uses only the standard library, listens on localhost only, and answers each
 question on its own (no chat memory).
+
+### Ask by voice
+
+The agent's page (`python -m bls_rag.agent.ui`) has a microphone button. Speech is turned into text
+by Whisper (`faster-whisper`) on this computer's CPU, about half a second for a short question, so
+the GPU stays with the chat model. The recording is never saved or sent anywhere, and nothing is
+asked until you press Enter: a misheard state or year would otherwise get a verified answer to the
+wrong question. The sent text goes through the input guard like a typed one.
+
+```powershell
+uv run python -m agent_harness.speech download   # one time, ~145 MB (Whisper base.en)
+uv run python -m bls_rag.agent.ui                # --no-voice hides the button
+```
+
+English only. Set `SPEECH_MODEL=small.en` (before both commands, ~485 MB) for a larger model. The
+Gradio and Streamlit pages have no microphone button.
 
 ### Experiments
 
