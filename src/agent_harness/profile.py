@@ -65,3 +65,4 @@ class Profile:
     # check_results(texts), plus `version` and `block` (the labels that block); None runs unguarded.
     guard: Callable[[], object] | None = None
     guard_log: Path | None = None              # where every guard decision is appended, one JSON line each
+    speech_prompt: str = ''                    # names and terms of the domain, so voice input spells them right

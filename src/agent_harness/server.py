@@ -18,9 +18,11 @@ from agent_harness.llm import installed_models
 from agent_harness.memory import MemoryStore
 from agent_harness.profile import Profile
 from agent_harness.session import run_turn
+from agent_harness.speech import SpeechError, SpeechUnavailable, Transcriber
 
 STATIC = Path(__file__).with_name('static')
 MAX_BODY = 32_768
+MAX_AUDIO = 5_000_000   # a minute of browser audio is about 1 MB
 MAX_QUESTION = 2000
 KEEP_JOBS = 50
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -34,10 +36,10 @@ class RequestError(Exception):
 
 
 class App:
-    """Everything the handler needs: the profile, the memory store, MCP tools and the job runner."""
+    """Everything the handler needs: the profile, the memory store, MCP tools, voice input and the job runner."""
 
-    def __init__(self, profile: Profile, store: MemoryStore, hub=None, agent_factory=None):
-        self.profile, self.store, self.hub = profile, store, hub
+    def __init__(self, profile: Profile, store: MemoryStore, hub=None, agent_factory=None, speech=None):
+        self.profile, self.store, self.hub, self.speech = profile, store, hub, speech
         self.agent_factory = agent_factory or (lambda **options: Agent(profile, **options))
         self.jobs: dict[str, dict] = {}
         self.ids = itertools.count(1)
@@ -55,11 +57,30 @@ class App:
                 'models': models, 'default_model': self.profile.default_model,
                 'helper_model': self.profile.helper_model, 'ollama_error': error, 'tools': tools,
                 'mcp': self.hub.status() if self.hub else [], 'documents': bool(self.profile.documents),
-                'guard': self._guard_version()}
+                'guard': self._guard_version(), 'voice': self._voice()}
 
     def _guard_version(self) -> str | None:
         guard = self.profile.guard() if self.profile.guard else None
         return getattr(guard, 'version', None) if guard is not None else None
+
+    # ---- voice ----
+    def _voice(self) -> dict | None:
+        """None when voice input is switched off; otherwise whether it is ready and, if not, what to run."""
+        if self.speech is None:
+            return None
+        problem = self.speech.problem()
+        return {'ready': problem is None, 'problem': problem, 'model': self.speech.model}
+
+    def transcribe(self, recording: bytes) -> str:
+        """The words in a recording. They go back to the question box; nothing is asked or stored here."""
+        if self.speech is None:
+            raise RequestError(404, 'Voice input is switched off.')
+        try:
+            return self.speech.transcribe(recording)[:MAX_QUESTION]
+        except SpeechUnavailable as exc:
+            raise RequestError(503, str(exc)) from None
+        except SpeechError as exc:
+            raise RequestError(422, str(exc)) from None
 
     # ---- asking ----
     def ask(self, conversation_id: str, payload: dict) -> str:
@@ -140,12 +161,25 @@ class Handler(BaseHTTPRequestHandler):
         self._json(403, {'error': 'This interface only answers requests to localhost.'})
         return False
 
-    def _body(self) -> dict:
+    def _read(self, limit: int) -> tuple[bytes, str]:
+        """The request body and its content type."""
         length = int(self.headers.get('Content-Length') or 0)
-        if not 0 <= length <= MAX_BODY:
+        if not 0 <= length <= limit:
             raise RequestError(413, 'The request is too large.')
         raw = self.rfile.read(length) if length else b''  # read before refusing, so the client is not cut off
-        if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':
+        return raw, self.headers.get('Content-Type', '').split(';')[0].strip().lower()
+
+    def _audio(self) -> bytes:
+        raw, kind = self._read(MAX_AUDIO)
+        if not kind.startswith('audio/'):  # like JSON below, a type other websites cannot post without permission
+            raise RequestError(415, 'Send a recording.')
+        if not raw:
+            raise RequestError(400, 'The recording is empty.')
+        return raw
+
+    def _body(self) -> dict:
+        raw, kind = self._read(MAX_BODY)
+        if kind != 'application/json':
             raise RequestError(415, 'Send JSON.')
         try:
             data = json.loads(raw or b'{}')
@@ -187,6 +221,8 @@ class Handler(BaseHTTPRequestHandler):
         route = parts[1:]
         if method == 'GET' and route == ['status']:
             return self._json(200, app.status())
+        if method == 'POST' and route == ['transcribe']:
+            return self._json(200, {'text': app.transcribe(self._audio())})
         if route == ['conversations']:
             if method == 'GET':
                 return self._json(200, app.store.conversations())
@@ -244,8 +280,9 @@ def make_server(app: App, port: int = 8020) -> ThreadingHTTPServer:
     return server
 
 
-def serve(profile: Profile, memory_path: Path, port: int = 8020, open_browser: bool = True, hub=None) -> None:
-    app = App(profile, MemoryStore(memory_path), hub)
+def serve(profile: Profile, memory_path: Path, port: int = 8020, open_browser: bool = True, hub=None,
+          voice: bool = True) -> None:
+    app = App(profile, MemoryStore(memory_path), hub, speech=Transcriber(prompt=profile.speech_prompt) if voice else None)
     server = make_server(app, port)
     url = f'http://127.0.0.1:{server.server_address[1]}/'
     print(f'{profile.title} running at {url}  (Ctrl+C to stop)')
